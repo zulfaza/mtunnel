@@ -2,10 +2,10 @@ import type { Schemas } from "@tunnel/core";
 
 // Code-gated previews are opened through the owner-access route so a signed-in member
 // is granted access without typing the access code.
-export function previewHref(preview: Schemas.PreviewView): string {
+export function previewHref(preview: Schemas.PreviewView, url: string): string {
   return preview.visibility === "code"
-    ? `/preview-owner-access?return=${encodeURIComponent(preview.url)}`
-    : preview.url;
+    ? `/preview-owner-access?return=${encodeURIComponent(url)}`
+    : url;
 }
 
 export function formatBytes(value: number): string {
