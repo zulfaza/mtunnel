@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import ogHtml from "../../api/scripts/og.html?raw";
+import ogHtml from "../../../apps/api/scripts/og.html?raw";
 import templateDimensions from "./template-dimensions.json";
 
 type TemplateBase = {

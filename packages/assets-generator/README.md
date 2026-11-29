@@ -11,4 +11,4 @@ pnpm --filter @tunnel/assets-generator generate -- --template og --output apps/l
 pnpm --filter @tunnel/assets-generator generate -- --template dashboard-og --output apps/dashboard/public/og.png
 ```
 
-The default output is `apps/assets-generator/generated/<template>.png`. Chrome or Chromium is required. Register React components or imported HTML files in `src/templates.tsx`.
+The default output is `packages/assets-generator/generated/<template>.png`. Chrome or Chromium is required. Register React components or imported HTML files in `src/templates.tsx`.
