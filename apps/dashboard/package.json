@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev",
-    "build": "vp build",
+    "dev": "cf dev",
+    "build": "cf build",
     "lint": "oxlint",
     "typecheck": "tsrs --noEmit",
     "test": "vp test run --config vitest.config.ts --passWithNoTests",
-    "deploy": "vp run build && wrangler deploy"
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
@@ -31,19 +31,19 @@
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.49.0",
+    "@cloudflare/vite-plugin": "2.0.0-rc.6",
     "@cloudflare/workers-types": "^4.20260702.0",
     "@tailwindcss/vite": "^4.3.3",
     "@tunnel/tsconfig": "workspace:*",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
+    "cf": "1.0.0-rc.6",
     "oxlint": "catalog:",
     "tailwindcss": "^4.3.3",
     "tsrs": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "vitest": "catalog:",
-    "wrangler": "^4.116.0"
+    "vitest": "catalog:"
   }
 }
