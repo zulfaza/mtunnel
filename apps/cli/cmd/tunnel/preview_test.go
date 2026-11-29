@@ -250,7 +250,7 @@ func TestPreviewVisibilitySubcommandServerError(t *testing.T) {
 func TestPreviewListShowsVisibility(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"previews":[{"id":"pv1","name":"site.html","version":2,"url":"https://preview.makarima.xyz/pv1","totalBytes":14,"fileCount":2,"createdAt":1,"expiresAt":2,"visibility":"private"}]}`))
+		w.Write([]byte(`{"previews":[{"id":"pv1","name":"site.html","version":2,"url":"https://preview.makarima.xyz/pv0","versionUrl":"https://preview.makarima.xyz/pv0?version=2cf24dba5fb0","totalBytes":14,"fileCount":2,"createdAt":1,"expiresAt":2,"visibility":"private"}]}`))
 	}))
 	defer server.Close()
 	configPath := previewTestConfig(t, server.URL)
@@ -263,11 +263,11 @@ func TestPreviewListShowsVisibility(t *testing.T) {
 	}
 	lines := strings.Split(output.String(), "\n")
 	header := strings.Fields(lines[0])
-	if len(header) != 7 || header[1] != "VERSION" || header[2] != "NAME" || header[3] != "VISIBILITY" || header[5] != "URL" {
+	if len(header) != 8 || header[1] != "VERSION" || header[2] != "NAME" || header[3] != "VISIBILITY" || header[5] != "URL" || header[6] != "VERSION_URL" {
 		t.Fatalf("unexpected header: %q", lines[0])
 	}
 	row := strings.Fields(lines[1])
-	if len(row) < 7 || row[0] != "pv1" || row[1] != "v2" || row[2] != "site.html" || row[3] != "private" || row[4] != "2" || row[5] != "https://preview.makarima.xyz/pv1" {
+	if len(row) < 8 || row[0] != "pv1" || row[1] != "v2" || row[2] != "site.html" || row[3] != "private" || row[4] != "2" || row[5] != "https://preview.makarima.xyz/pv0" || row[6] != "https://preview.makarima.xyz/pv0?version=2cf24dba5fb0" {
 		t.Fatalf("unexpected row: %q", lines[1])
 	}
 }
