@@ -57,9 +57,9 @@ export const Route = createFileRoute("/preview-owner-access")({
           throw cause;
         }
         const preview = await env.DOMAINS.prepare(
-          "SELECT 1 AS owned FROM previews WHERE (id = ? OR document_id = ?) AND organization_id = ? AND expires_at > ? LIMIT 1",
+          "SELECT 1 AS owned FROM previews WHERE (id = ? OR document_id = ?) AND organization_id = ? AND user_id = ? AND expires_at > ? LIMIT 1",
         )
-          .bind(previewId, previewId, user.organizationId, Date.now())
+          .bind(previewId, previewId, user.organizationId, user.userId, Date.now())
           .first<{ owned: number }>();
         if (preview?.owned !== 1 || env.AUTH_SECRET === undefined) return redirect(target);
         target.searchParams.set(

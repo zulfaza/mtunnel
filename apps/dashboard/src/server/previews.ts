@@ -51,6 +51,7 @@ export const previewAccess = createServerFn({ method: "GET" })
         return yield* previews.access({
           previewId: data.previewId,
           organizationId: user.organizationId,
+          userId: user.userId,
         });
       }),
     );
@@ -69,6 +70,7 @@ export const deletePreviewAccessCode = createServerFn({ method: "POST" })
             previewId: data.previewId,
             id: data.id,
             organizationId: user.organizationId,
+            userId: user.userId,
           });
         }),
       );
@@ -88,6 +90,7 @@ export const revokePreviewAccessSession = createServerFn({ method: "POST" })
             previewId: data.previewId,
             id: data.id,
             organizationId: user.organizationId,
+            userId: user.userId,
           });
         }),
       );

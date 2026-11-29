@@ -267,21 +267,25 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
   // The stable URL changes on each publish, so caches must revalidate it. A pinned version
   // never changes.
   let cacheControl = requestedVersion === null ? "public, no-cache" : "public, max-age=60";
-  if (preview.visibility === "private")
-    return errorPage(403, "preview_private", "This preview is private.");
-  if (preview.visibility === "code") {
+  if (preview.visibility === "private" || preview.visibility === "code") {
     cacheControl = "private, no-store";
     const documentId = preview.document_id ?? preview.id;
     if (request.method === "GET" && url.searchParams.has("owner_ticket"))
       return handleOwnerTicket(request, env, preview, id, documentId, url);
+    // A private document only has grants from owner tickets: a change of visibility drops
+    // every grant, and codes can not be redeemed while it is private.
     const allowed = await hasDocumentAccess(request, env, documentId);
     if (allowed) {
       if (request.method === "POST") return siteNotFound();
       if (url.searchParams.has("code") || url.searchParams.has("access"))
         return accessRedirect(previewLocation(url));
     } else {
-      if (request.method === "POST") return handleCodeSubmission(request, env, id, documentId, url);
-      const submittedCode = request.method === "GET" ? url.searchParams.get("code") : null;
+      if (preview.visibility === "code" && request.method === "POST")
+        return handleCodeSubmission(request, env, id, documentId, url);
+      const submittedCode =
+        preview.visibility === "code" && request.method === "GET"
+          ? url.searchParams.get("code")
+          : null;
       if (submittedCode !== null)
         return handleCodeSubmission(request, env, id, documentId, url, submittedCode);
       if (shouldProbeOwner(request, url)) {
@@ -289,6 +293,8 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
         authorize.searchParams.set("return", previewLocation(url));
         return accessRedirect(authorize.toString(), ownerProbeCookie(id));
       }
+      if (preview.visibility === "private")
+        return errorPage(403, "preview_private", "This preview is private.");
       return previewCodePage(url.searchParams.get("access") === "invalid");
     }
   } else if (request.method === "POST") return siteNotFound();
