@@ -1,5 +1,3 @@
-export { MAX_FRAME_PAYLOAD_BYTES } from "@tunnel/protocol";
-
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export const DEFAULT_MAX_PENDING_REQUESTS = 32;
 export const DEFAULT_MAX_REQUEST_BYTES = 52_428_800;

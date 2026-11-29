@@ -21,9 +21,6 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vp test run --passWithNoTests"
   },
-  "dependencies": {
-    "@tunnel/protocol": "workspace:*"
-  },
   "devDependencies": {
     "@tunnel/tsconfig": "workspace:*",
     "typescript": "^5",
