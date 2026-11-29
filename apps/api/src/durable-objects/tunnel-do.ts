@@ -5,13 +5,13 @@ import {
   DEFAULT_MAX_REQUEST_BYTES,
   DEFAULT_MAX_RESPONSE_BYTES,
   DEFAULT_REQUEST_TIMEOUT_MS,
-  MAX_FRAME_PAYLOAD_BYTES,
 } from "@tunnel/config";
 import { DurableObject } from "cloudflare:workers";
 import {
   chunkPayload,
   decodeMessage,
   encodeMessage,
+  MAX_FRAME_PAYLOAD_BYTES,
   newRequestId,
   ProtocolError,
   requestIdToHex,
