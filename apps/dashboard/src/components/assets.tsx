@@ -245,7 +245,11 @@ export function AssetsPage({
                           <div className="flex justify-end">
                             <ActionMenu label={`Actions for ${preview.name}`}>
                               <ActionMenuItem asChild>
-                                <a href={previewHref(preview)} rel="noreferrer" target="_blank">
+                                <a
+                                  href={previewHref(preview, preview.url)}
+                                  rel="noreferrer"
+                                  target="_blank"
+                                >
                                   <ExternalLink /> Open preview
                                 </a>
                               </ActionMenuItem>

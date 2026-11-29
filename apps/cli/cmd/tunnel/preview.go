@@ -36,6 +36,7 @@ type previewResult struct {
 	Name       string `json:"name"`
 	Version    int    `json:"version"`
 	URL        string `json:"url"`
+	VersionURL string `json:"versionUrl"`
 	TotalBytes int64  `json:"totalBytes"`
 	FileCount  int    `json:"fileCount"`
 	CreatedAt  int64  `json:"createdAt"`
@@ -268,9 +269,6 @@ func previewRequest(o *rootOptions, method, path string, body func() (io.ReadClo
 }
 
 func createPreview(o *rootOptions, name string, files []previewFile, metadata previewRepoMetadata, visibility, accessCode, customGroup string) (previewResult, error) {
-	if visibility == "public" {
-		visibility, accessCode = "", ""
-	}
 	body, err := json.Marshal(struct {
 		Name  string        `json:"name"`
 		Files []previewFile `json:"files"`
@@ -390,12 +388,22 @@ func newPreviewCmd(o *rootOptions) *cobra.Command {
 			if !inputInfo.IsDir() {
 				metadataRoot = filepath.Dir(args[0])
 			}
-			result, err := createPreview(o, name, files, collectPreviewRepoMetadata(metadataRoot), visibility, accessCode, customGroup)
+			// Without --visibility the server keeps the visibility of the file's earlier versions.
+			requestedVisibility := ""
+			if cmd.Flags().Changed("visibility") {
+				requestedVisibility = visibility
+			}
+			result, err := createPreview(o, name, files, collectPreviewRepoMetadata(metadataRoot), requestedVisibility, accessCode, customGroup)
 			if err != nil {
 				return fmt.Errorf("create preview: %w", err)
 			}
 			if err = uploadPreview(o, result.ID, files); err != nil {
 				return fmt.Errorf("upload preview: %w", err)
+			}
+			// stdout keeps only the stable URL so `mt preview file | pbcopy` shares a link that
+			// always shows the latest upload; the pinned version URL goes to the log on stderr.
+			if o.logger != nil {
+				o.logger.Info("preview published", "version", result.Version, "versionUrl", result.VersionURL)
 			}
 			shareURL := result.URL
 			if visibility == "code" && accessCode != "" {
@@ -405,7 +413,7 @@ func newPreviewCmd(o *rootOptions) *cobra.Command {
 			return err
 		},
 	}
-	preview.Flags().StringVar(&visibility, "visibility", "public", "preview visibility: public, private, or code")
+	preview.Flags().StringVar(&visibility, "visibility", "public", "preview visibility: public, private, or code; when not set, a new version keeps the file's current visibility")
 	preview.Flags().StringVar(&accessCode, "code", "", "access code for code visibility")
 	preview.Flags().StringVar(&customGroup, "group", "", "custom preview group")
 	var updateAccessCode string
@@ -442,11 +450,11 @@ func newPreviewCmd(o *rootOptions) *cobra.Command {
 			return fmt.Errorf("list previews: %w", err)
 		}
 		writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
-		if _, err = fmt.Fprintln(writer, "ID\tVERSION\tNAME\tVISIBILITY\tFILES\tURL\tEXPIRES"); err != nil {
+		if _, err = fmt.Fprintln(writer, "ID\tVERSION\tNAME\tVISIBILITY\tFILES\tURL\tVERSION_URL\tEXPIRES"); err != nil {
 			return err
 		}
 		for _, item := range previews {
-			if _, err = fmt.Fprintf(writer, "%s\tv%d\t%s\t%s\t%d\t%s\t%s\n", item.ID, item.Version, item.Name, item.Visibility, item.FileCount, item.URL, time.UnixMilli(item.ExpiresAt).Local().Format("2006-01-02 15:04:05 MST")); err != nil {
+			if _, err = fmt.Fprintf(writer, "%s\tv%d\t%s\t%s\t%d\t%s\t%s\t%s\n", item.ID, item.Version, item.Name, item.Visibility, item.FileCount, item.URL, item.VersionURL, time.UnixMilli(item.ExpiresAt).Local().Format("2006-01-02 15:04:05 MST")); err != nil {
 				return err
 			}
 		}

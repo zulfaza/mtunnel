@@ -38,6 +38,15 @@ async function createPreview(): Promise<CreatedPreview> {
   return { id: value.id, url: value.url };
 }
 
+async function uploadPreview(id: string): Promise<void> {
+  const response = await SELF.fetch(`http://worker.test/api/v1/previews/${id}/files/index.html`, {
+    method: "PUT",
+    headers: { authorization: "Bearer development-token", "content-length": "5" },
+    body: "hello",
+  });
+  expect(response.status).toBe(204);
+}
+
 describe("previews", () => {
   it("rejects directory and multi-file manifests", async () => {
     const file = {
@@ -86,7 +95,8 @@ describe("previews", () => {
     expect(secondValue.id).not.toBe(firstValue.id);
     expect(firstValue.version).toBe(1);
     expect(secondValue.version).toBe(2);
-    expect(secondValue.url).toBe(`https://preview.worker.test/${secondValue.id}`);
+    expect(secondValue.url).toBe(firstValue.url);
+    expect(secondValue.url).toBe(`https://preview.worker.test/${firstValue.id}`);
     const upload = await SELF.fetch(
       `http://worker.test/api/v1/previews/${secondValue.id}/files/site.html`,
       {
@@ -422,6 +432,7 @@ describe("previews", () => {
       });
     const firstResponse = await create("first-device-code");
     const first = (await firstResponse.json()) as { id: string; documentId: string };
+    await uploadPreview(first.id);
     const unlocked = await SELF.fetch(
       `http://preview.worker.test/${first.id}/index.html?code=first-device-code`,
       { redirect: "manual" },
@@ -448,7 +459,9 @@ describe("previews", () => {
 
   it("updates preview visibility", async () => {
     const preview = await createPreview();
+    await uploadPreview(preview.id);
     const version = await createPreview();
+    await uploadPreview(version.id);
     const updated = await SELF.fetch(`http://worker.test/api/v1/previews/${preview.id}`, {
       method: "PATCH",
       headers: { authorization: "Bearer development-token", "content-type": "application/json" },

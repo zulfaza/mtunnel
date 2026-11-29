@@ -108,7 +108,7 @@ export function PreviewDetailPage({
             </p>
           </div>
           <Button asChild variant="primary">
-            <a href={previewHref(latest)} rel="noreferrer" target="_blank">
+            <a href={previewHref(latest, latest.url)} rel="noreferrer" target="_blank">
               open latest <ExternalLink />
             </a>
           </Button>
@@ -166,7 +166,11 @@ export function PreviewDetailPage({
                     <div className="flex justify-end">
                       <ActionMenu label={`Actions for version ${preview.version}`}>
                         <ActionMenuItem asChild>
-                          <a href={previewHref(preview)} rel="noreferrer" target="_blank">
+                          <a
+                            href={previewHref(preview, preview.versionUrl)}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
                             <ExternalLink /> Open version
                           </a>
                         </ActionMenuItem>
