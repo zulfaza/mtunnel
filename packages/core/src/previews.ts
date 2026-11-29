@@ -450,15 +450,9 @@ export const previewsLayer = Layer.effect(
       const documentId = existing.document_id;
       const updateStatement = database
         .prepare(
-          "UPDATE previews SET visibility = ?, access_code_hash = ? WHERE id = ? AND organization_id = ? AND expires_at > ?",
+          "UPDATE previews SET visibility = ?, access_code_hash = ? WHERE document_id = ? AND organization_id = ?",
         )
-        .bind(
-          visibility.visibility,
-          visibility.accessCodeHash,
-          input.id,
-          input.organizationId,
-          now,
-        );
+        .bind(visibility.visibility, visibility.accessCodeHash, documentId, input.organizationId);
       yield* Effect.promise(() =>
         database.batch([updateStatement, ...accessCodeStatements(documentId, visibility, now)]),
       );
