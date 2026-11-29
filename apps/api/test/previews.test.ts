@@ -457,6 +457,111 @@ describe("previews", () => {
     expect(served.status).toBe(200);
   });
 
+  it("revokes code access when a document turns private and admits the owner", async () => {
+    const created = await SELF.fetch("http://worker.test/api/v1/previews", {
+      method: "POST",
+      headers: { authorization: "Bearer development-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "private-after-code",
+        visibility: "code",
+        accessCode: "private-later",
+        files: [
+          {
+            path: "index.html",
+            size: 5,
+            contentType: "text/html",
+            sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+          },
+        ],
+      }),
+    });
+    const preview = (await created.json()) as { id: string };
+    await SELF.fetch(`http://worker.test/api/v1/previews/${preview.id}/files/index.html`, {
+      method: "PUT",
+      headers: { authorization: "Bearer development-token", "content-length": "5" },
+      body: "hello",
+    });
+    const unlocked = await SELF.fetch(
+      `http://preview.worker.test/${preview.id}/index.html?code=private-later`,
+      { redirect: "manual" },
+    );
+    const visitorCookie = unlocked.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const updated = await SELF.fetch(`http://worker.test/api/v1/previews/${preview.id}`, {
+      method: "PATCH",
+      headers: { authorization: "Bearer development-token", "content-type": "application/json" },
+      body: JSON.stringify({ visibility: "private" }),
+    });
+    expect(updated.status).toBe(200);
+    const visitor = await SELF.fetch(`http://preview.worker.test/${preview.id}/index.html`, {
+      headers: { cookie: visitorCookie },
+    });
+    expect(visitor.status).toBe(403);
+    const code = await SELF.fetch(
+      `http://preview.worker.test/${preview.id}/index.html?code=private-later`,
+      { redirect: "manual" },
+    );
+    expect(code.status).toBe(403);
+    const bounced = await SELF.fetch(`http://preview.worker.test/${preview.id}/index.html`, {
+      headers: { "sec-fetch-dest": "document" },
+      redirect: "manual",
+    });
+    expect(bounced.headers.get("location")).toContain("/preview-owner-access?return=");
+    if (env.AUTH_SECRET === undefined) throw new Error("AUTH_SECRET is not configured");
+    const owner = await env.DOMAINS.prepare("SELECT organization_id FROM previews WHERE id = ?")
+      .bind(preview.id)
+      .first<{ organization_id: string }>();
+    if (owner === null) throw new Error("preview row is missing");
+    const ticket = await PreviewAccess.previewOwnerTicket(env.AUTH_SECRET, {
+      previewId: preview.id,
+      organizationId: owner.organization_id,
+      expiresAt: Date.now() + PreviewAccess.PREVIEW_OWNER_TICKET_TTL_MS,
+    });
+    const authorized = await SELF.fetch(
+      `http://preview.worker.test/${preview.id}/index.html?owner_ticket=${encodeURIComponent(ticket)}`,
+      { redirect: "manual" },
+    );
+    const ownerCookie = authorized.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const served = await SELF.fetch(`http://preview.worker.test/${preview.id}/index.html`, {
+      headers: { cookie: ownerCookie },
+    });
+    expect(served.status).toBe(200);
+    expect(served.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("keeps each uploader's previews in separate documents they alone control", async () => {
+    const other = await createPreview();
+    await env.DOMAINS.prepare("UPDATE previews SET user_id = ? WHERE id = ?")
+      .bind("other-user", other.id)
+      .run();
+    const own = (await (
+      await SELF.fetch("http://worker.test/api/v1/previews", {
+        method: "POST",
+        headers: { authorization: "Bearer development-token", "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "site",
+          files: [
+            {
+              path: "index.html",
+              size: 5,
+              contentType: "text/html",
+              sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+            },
+          ],
+        }),
+      })
+    ).json()) as { documentId: string };
+    const stored = await env.DOMAINS.prepare("SELECT document_id FROM previews WHERE id = ?")
+      .bind(other.id)
+      .first<{ document_id: string }>();
+    expect(own.documentId).not.toBe(stored?.document_id);
+    const denied = await SELF.fetch(`http://worker.test/api/v1/previews/${other.id}`, {
+      method: "PATCH",
+      headers: { authorization: "Bearer development-token", "content-type": "application/json" },
+      body: JSON.stringify({ visibility: "private" }),
+    });
+    expect(denied.status).toBe(404);
+  });
+
   it("updates preview visibility", async () => {
     const preview = await createPreview();
     await uploadPreview(preview.id);

@@ -63,6 +63,7 @@ interface PreviewUploadInput extends PreviewIdentity {
 
 interface PreviewAccessIdentity {
   readonly organizationId: string;
+  readonly userId: string;
   readonly previewId: string;
 }
 
@@ -324,22 +325,40 @@ export const previewsLayer = Layer.effect(
       if (accessCode !== undefined) return yield* Effect.fail(new BadRequestError({}));
       return { visibility: value, accessCodeHash: null, accessCodeFingerprint: null };
     });
-    const accessCodeStatements = (
+    // Visibility belongs to the document, so every version changes together. Leaving `code`
+    // revokes codes and drops grants, so a visitor who unlocked it earlier loses access.
+    // Rotating a code keeps existing grants.
+    const documentVisibilityStatements = (
       documentId: string,
+      organizationId: string,
       visibility: {
+        readonly visibility: PreviewVisibility;
         readonly accessCodeHash: string | null;
         readonly accessCodeFingerprint: string | null;
       },
       now: number,
     ): readonly D1PreparedStatement[] => {
-      if (visibility.accessCodeHash === null || visibility.accessCodeFingerprint === null)
-        return [];
-      return [
+      const statements = [
+        database
+          .prepare(
+            "UPDATE previews SET visibility = ?, access_code_hash = ? WHERE document_id = ? AND organization_id = ?",
+          )
+          .bind(visibility.visibility, visibility.accessCodeHash, documentId, organizationId),
         database
           .prepare(
             "UPDATE preview_access_codes SET revoked_at = ? WHERE document_id = ? AND revoked_at IS NULL",
           )
           .bind(now, documentId),
+      ];
+      if (visibility.accessCodeHash === null || visibility.accessCodeFingerprint === null)
+        return [
+          ...statements,
+          database
+            .prepare("DELETE FROM preview_access_grants WHERE document_id = ?")
+            .bind(documentId),
+        ];
+      return [
+        ...statements,
         database
           .prepare(
             "INSERT INTO preview_access_codes (id, document_id, code_hash, code_fingerprint, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -384,9 +403,18 @@ export const previewsLayer = Layer.effect(
       const latestVersion = yield* Effect.promise(() =>
         database
           .prepare(
-            "SELECT version, document_id, visibility, access_code_hash FROM previews WHERE organization_id = ? AND name = ? AND group_name IS ? AND repo_host IS ? AND repo_org IS ? AND repo_name IS ? AND expires_at > ? ORDER BY version DESC LIMIT 1",
+            "SELECT version, document_id, visibility, access_code_hash FROM previews WHERE organization_id = ? AND user_id = ? AND name = ? AND group_name IS ? AND repo_host IS ? AND repo_org IS ? AND repo_name IS ? AND expires_at > ? ORDER BY version DESC LIMIT 1",
           )
-          .bind(input.organizationId, request.name, group, repoHost, repoOrg, repoName, Date.now())
+          .bind(
+            input.organizationId,
+            input.userId,
+            request.name,
+            group,
+            repoHost,
+            repoOrg,
+            repoName,
+            Date.now(),
+          )
           .first<{
             version: number;
             document_id: string | null;
@@ -394,6 +422,7 @@ export const previewsLayer = Layer.effect(
             access_code_hash: string | null;
           }>(),
       );
+      // Each uploader has their own documents, because only the uploader controls a document.
       // The stable URL serves the newest version, so a publish without visibility keeps the
       // document's gate. A publish with visibility sets it for every version, as PATCH does.
       const inheritsVisibility =
@@ -471,26 +500,12 @@ export const previewsLayer = Layer.effect(
           row.repo_org,
           row.repo_name,
         );
-      const documentVisibility =
-        latestVersion === null || inheritsVisibility
-          ? []
-          : [
-              database
-                .prepare(
-                  "UPDATE previews SET visibility = ?, access_code_hash = ? WHERE document_id = ? AND organization_id = ?",
-                )
-                .bind(
-                  visibility.visibility,
-                  visibility.accessCodeHash,
-                  row.document_id,
-                  input.organizationId,
-                ),
-            ];
       yield* Effect.promise(() =>
         database.batch([
-          ...documentVisibility,
           insert,
-          ...accessCodeStatements(row.document_id, visibility, now),
+          ...(inheritsVisibility
+            ? []
+            : documentVisibilityStatements(row.document_id, input.organizationId, visibility, now)),
         ]),
       );
       return response(row, config.previewDomain);
@@ -506,21 +521,18 @@ export const previewsLayer = Layer.effect(
       const existing = yield* Effect.promise(() =>
         database
           .prepare(
-            "SELECT document_id FROM previews WHERE id = ? AND organization_id = ? AND expires_at > ?",
+            "SELECT document_id FROM previews WHERE id = ? AND organization_id = ? AND user_id = ? AND expires_at > ?",
           )
-          .bind(input.id, input.organizationId, now)
+          .bind(input.id, input.organizationId, input.userId, now)
           .first<{ document_id: string | null }>(),
       );
       if (existing?.document_id === undefined || existing.document_id === null)
         return yield* Effect.fail(new NotFoundError({}));
       const documentId = existing.document_id;
-      const updateStatement = database
-        .prepare(
-          "UPDATE previews SET visibility = ?, access_code_hash = ? WHERE document_id = ? AND organization_id = ?",
-        )
-        .bind(visibility.visibility, visibility.accessCodeHash, documentId, input.organizationId);
       yield* Effect.promise(() =>
-        database.batch([updateStatement, ...accessCodeStatements(documentId, visibility, now)]),
+        database.batch([
+          ...documentVisibilityStatements(documentId, input.organizationId, visibility, now),
+        ]),
       );
       const value = yield* Effect.promise(() =>
         database
@@ -605,9 +617,9 @@ export const previewsLayer = Layer.effect(
       const preview = yield* Effect.promise(() =>
         database
           .prepare(
-            "SELECT document_id FROM previews WHERE id = ? AND organization_id = ? AND expires_at > ?",
+            "SELECT document_id FROM previews WHERE id = ? AND organization_id = ? AND user_id = ? AND expires_at > ?",
           )
-          .bind(input.previewId, input.organizationId, now)
+          .bind(input.previewId, input.organizationId, input.userId, now)
           .first<{ document_id: string | null }>(),
       );
       if (preview?.document_id === undefined || preview.document_id === null)
@@ -654,9 +666,9 @@ export const previewsLayer = Layer.effect(
       const result = yield* Effect.promise(() =>
         database
           .prepare(
-            `DELETE FROM ${table} WHERE ${idColumn} = ? AND document_id IN (SELECT document_id FROM previews WHERE id = ? AND organization_id = ? AND expires_at > ?)`,
+            `DELETE FROM ${table} WHERE ${idColumn} = ? AND document_id IN (SELECT document_id FROM previews WHERE id = ? AND organization_id = ? AND user_id = ? AND expires_at > ?)`,
           )
-          .bind(input.id, input.previewId, input.organizationId, Date.now())
+          .bind(input.id, input.previewId, input.organizationId, input.userId, Date.now())
           .run(),
       );
       if (result.meta.changes === 0) return yield* Effect.fail(new NotFoundError({}));
