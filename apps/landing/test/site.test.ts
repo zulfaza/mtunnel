@@ -3,11 +3,15 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
 import { SITE_METADATA } from "../src/lib/site-metadata.js";
+import { GET as installer } from "../src/routes/install.sh/+server.js";
 import { GET as robots } from "../src/routes/robots.txt/+server.js";
 import { GET as sitemap } from "../src/routes/sitemap.xml/+server.js";
 
 function staticFile(name: string): string {
-  return readFileSync(fileURLToPath(new URL(`../static/${name}`, import.meta.url)), "utf8");
+  return readFileSync(
+    fileURLToPath(new URL(`../../../packages/assets/public/landing/${name}`, import.meta.url)),
+    "utf8",
+  );
 }
 
 describe("site metadata", () => {
@@ -39,11 +43,11 @@ describe("site metadata", () => {
 });
 
 describe("installer", () => {
-  it("downloads the mt release for the current platform", () => {
-    const installer = staticFile("install.sh");
+  it("downloads the mt release for the current platform", async () => {
+    const script = await installer().text();
 
-    expect(installer).toContain('asset="mt-$os-$arch.tar.gz"');
-    expect(installer).toContain("github.com/$repo/releases/latest/download");
-    expect(installer).toContain('install -m 0755 "$tmp/mt" "$dest/mt"');
+    expect(script).toContain('asset="mt-$os-$arch.tar.gz"');
+    expect(script).toContain("github.com/$repo/releases/latest/download");
+    expect(script).toContain('install -m 0755 "$tmp/mt" "$dest/mt"');
   });
 });

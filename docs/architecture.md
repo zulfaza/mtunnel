@@ -62,8 +62,8 @@ configures 100 pending requests.
 ## Public applications
 
 - `makarima.xyz` is the SvelteKit landing Worker (`mtunnel-landing`). It serves
-  `/`, `/docs`, `/terms`, `/install.sh`, and the site icons and manifest from
-  `apps/landing/static`.
+  `/`, `/docs`, `/terms`, and `/install.sh` from the landing app. It serves
+  site icons and the manifest from `packages/assets/public/landing`.
 - `app.makarima.xyz` is the TanStack Start dashboard Worker (`mtunnel-dashboard`).
 - `api.makarima.xyz` and tunnel wildcard hosts are served by `mtunnel-api`.
 

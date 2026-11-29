@@ -9,5 +9,8 @@
   "exports": {
     "./logo-512x512.png": "./logo-512x512.png",
     "./tokens.css": "./tokens.css"
+  },
+  "scripts": {
+    "generate:icons": "sh ./generate-icons.sh"
   }
 }
