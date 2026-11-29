@@ -7,7 +7,7 @@
     "dev": "vp dev",
     "build": "vp build",
     "generate": "node scripts/generate.mjs",
-    "lint": "vp lint",
+    "lint": "oxlint",
     "typecheck": "tsrs --noEmit",
     "test": "vp test run --passWithNoTests"
   },
@@ -21,6 +21,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
+    "oxlint": "catalog:",
     "tsrs": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",

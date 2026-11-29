@@ -19,8 +19,8 @@ jobs:
           node-version: 24
           cache: true
       - run: vp install --frozen-lockfile
-      - run: vp lint
-      - run: vp fmt --check .
+      - run: vp run lint
+      - run: vp run format
       - run: vp run typecheck
       - run: vp run build
       - run: vp run test

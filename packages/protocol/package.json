@@ -17,7 +17,7 @@
   },
   "scripts": {
     "build": "tsrs -p tsconfig.json",
-    "lint": "vp lint",
+    "lint": "oxlint",
     "typecheck": "tsrs -p tsconfig.json --noEmit",
     "test": "vp test run --passWithNoTests"
   },
@@ -27,6 +27,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5",
     "@tunnel/tsconfig": "workspace:*",
+    "oxlint": "catalog:",
     "tsrs": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
