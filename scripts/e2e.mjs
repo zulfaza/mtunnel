@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { copyFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 
 const root = new URL("..", import.meta.url).pathname;
-const devVarsPath = new URL("../apps/api/.dev.vars.example", import.meta.url).pathname;
+const devVarsExamplePath = new URL("../apps/api/.dev.vars.example", import.meta.url).pathname;
+// The dev server in `test` mode reads `.dev.vars.test` before a developer's own `.dev.vars`.
+const devVarsPath = new URL("../apps/api/.dev.vars.test", import.meta.url).pathname;
 const edgePort = Number.parseInt(process.env.MTUNNEL_E2E_EDGE_PORT ?? "18787", 10);
 const upstreamPort = Number.parseInt(process.env.MTUNNEL_E2E_UPSTREAM_PORT ?? "18788", 10);
 const tunnelId = `local-test-${process.pid}`;
@@ -45,23 +48,19 @@ async function waitFor(label, probe, timeoutMs = 20_000) {
 }
 
 function startEdge() {
-  return child(
-    "pnpm",
-    [
-      "--dir",
-      "apps/api",
-      "exec",
-      "wrangler",
-      "dev",
-      "--config",
-      "wrangler.test.jsonc",
-      "--env-file",
-      devVarsPath,
-      "--port",
-      String(edgePort),
-    ],
-    { env: { ...process.env, WRANGLER_LOG: "error" } },
-  );
+  return child("pnpm", [
+    "--dir",
+    "apps/api",
+    "exec",
+    "cf",
+    "dev",
+    "--mode",
+    "test",
+    "--",
+    "--port",
+    String(edgePort),
+    "--strictPort",
+  ]);
 }
 
 async function stop(proc) {
@@ -98,17 +97,21 @@ let edge;
 let agent;
 try {
   checked("make", ["-C", "apps/cli", "build"]);
+  copyFileSync(devVarsExamplePath, devVarsPath);
   checked("pnpm", [
     "--dir",
     "apps/api",
     "exec",
-    "wrangler",
+    "cf",
     "d1",
     "migrations",
     "apply",
-    "mtunnel-domains",
-    "--config",
-    "wrangler.test.jsonc",
+    // Matches the `test` mode D1 binding in apps/api/cloudflare.config.ts.
+    "15dd4ce4-cbb0-4d6d-b6a1-0c39aef6dbc9",
+    "--dir",
+    "migrations",
+    "--mode",
+    "test",
     "--local",
   ]);
   upstream.listen(upstreamPort, "127.0.0.1");
@@ -200,4 +203,5 @@ try {
   if (edge !== undefined) await stop(edge);
   await Promise.all(Array.from(children, (proc) => stop(proc)));
   upstream.close();
+  rmSync(devVarsPath, { force: true });
 }

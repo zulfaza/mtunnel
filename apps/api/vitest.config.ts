@@ -1,4 +1,4 @@
-import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vite-plus";
 
 const migrations = await readD1Migrations("./migrations");
@@ -7,7 +7,7 @@ export default defineConfig({
   test: { setupFiles: ["./test/setup.ts"], fileParallelism: false },
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.test.jsonc" },
+      config: true,
       miniflare: {
         bindings: {
           TEST_MIGRATIONS: migrations,

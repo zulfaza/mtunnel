@@ -2,8 +2,10 @@ node_modules
 dist
 .turbo
 .wrangler
+.cloudflare
 .svelte-kit
 .dev.vars
+.dev.vars.test
 coverage
 apps/cli/bin
 packages/assets-generator/generated
