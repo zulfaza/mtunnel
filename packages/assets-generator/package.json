@@ -8,7 +8,7 @@
     "build": "vp build",
     "generate": "node scripts/generate.mjs",
     "lint": "vp lint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "test": "vp test run --passWithNoTests"
   },
   "dependencies": {
@@ -21,7 +21,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
-    "typescript": "^5",
+    "tsrs": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
