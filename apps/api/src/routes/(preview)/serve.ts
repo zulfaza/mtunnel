@@ -256,7 +256,7 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
   // The path id is a document id or, for links shared before stable URLs, a version row id.
   // Both resolve to the document, and the query picks its latest or its requested version.
   const preview = await env.DOMAINS.prepare(
-    `SELECT id, organization_id, name, expires_at, visibility, document_id, manifest FROM previews WHERE document_id = COALESCE((SELECT document_id FROM previews WHERE id = ?), ?) AND expires_at > ?${requestedVersion === null ? "" : " AND version_hash = ?"} ORDER BY version DESC LIMIT 1`,
+    `SELECT id, organization_id, name, expires_at, visibility, document_id, manifest FROM previews WHERE document_id = COALESCE((SELECT document_id FROM previews WHERE id = ?), ?) AND expires_at > ? AND uploaded_at IS NOT NULL${requestedVersion === null ? "" : " AND version_hash = ?"} ORDER BY version DESC LIMIT 1`,
   )
     .bind(id, id, Date.now(), ...(requestedVersion === null ? [] : [requestedVersion]))
     .first<PreviewAccessRow>();
@@ -264,7 +264,9 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
     return requestedVersion === null
       ? siteNotFound()
       : errorPage(404, "version_not_found", "This preview version does not exist or has expired.");
-  let cacheControl = "public, max-age=60";
+  // The stable URL changes on each publish, so caches must revalidate it. A pinned version
+  // never changes.
+  let cacheControl = requestedVersion === null ? "public, no-cache" : "public, max-age=60";
   if (preview.visibility === "private")
     return errorPage(403, "preview_private", "This preview is private.");
   if (preview.visibility === "code") {
