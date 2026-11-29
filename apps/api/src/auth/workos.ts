@@ -5,7 +5,7 @@ import {
   workosForm as workosCoreForm,
 } from "../runtime.js";
 import type { Env } from "../env.js";
-import { jsonError } from "../utils/json.js";
+import { jsonError, jsonResponse } from "../utils/json.js";
 
 export type UserAuth =
   | { readonly ok: true; readonly userId: string; readonly organizationId: string }
@@ -42,18 +42,9 @@ export async function authenticateUser(request: Request, env: Env): Promise<User
   return authenticateCoreUser(request, env);
 }
 
-export async function workosForm(
-  path: string,
-  body: URLSearchParams,
-  env?: Env,
-): Promise<Response> {
-  if (env === undefined)
-    return fetch(`https://api.workos.com/user_management/${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
-    });
-  return workosCoreForm(path, body, env);
+export async function workosForm(path: string, body: URLSearchParams, env: Env): Promise<Response> {
+  const reply = await workosCoreForm(path, body, env);
+  return jsonResponse(reply.body, reply.status);
 }
 
 export function coreAuthenticationError(error: unknown): Response | null {

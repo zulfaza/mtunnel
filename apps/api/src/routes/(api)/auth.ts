@@ -57,7 +57,7 @@ export async function proxyWorkosAuth(
   if (typeof input !== "object" || input === null || Array.isArray(input))
     return jsonError(400, "bad_request");
   const body = new URLSearchParams({ client_id: env.WORKOS_CLIENT_ID });
-  if (kind === "device") return workosForm("authorize/device", body);
+  if (kind === "device") return workosForm("authorize/device", body, env);
   if (kind === "token" && "deviceCode" in input && typeof input.deviceCode === "string") {
     body.set("device_code", input.deviceCode);
     body.set("grant_type", "urn:ietf:params:oauth:grant-type:device_code");
@@ -69,7 +69,7 @@ export async function proxyWorkosAuth(
   ) {
     return refreshWorkosSession(env, input.refreshToken);
   } else return jsonError(400, "bad_request");
-  return workosForm("authenticate", body);
+  return workosForm("authenticate", body, env);
 }
 
 function rotatedSession(value: unknown): { access_token: string; refresh_token: string } | null {
@@ -96,9 +96,7 @@ async function refreshWorkosSession(env: Env, refreshToken: string): Promise<Res
     }),
   );
   if (refreshed.status === 400 || refreshed.status === 401) return jsonError(401, "invalid_grant");
-  const rotated = refreshed.ok
-    ? rotatedSession(await refreshed.json().catch((): null => null))
-    : null;
+  const rotated = Workos.isSuccessfulReply(refreshed) ? rotatedSession(refreshed.body) : null;
   if (rotated === null) return jsonError(502, "upstream_error");
   return jsonResponse(rotated);
 }

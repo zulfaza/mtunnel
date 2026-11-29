@@ -92,9 +92,9 @@ export const completeLogin = createServerFn({ method: "POST" })
           });
         }),
       );
-      const body = await response.json().catch((): null => null);
-      if (!response.ok) throw new Error(workosError(body) ?? "sign_in_failed");
-      const session = parseSession(body);
+      if (!Workos.isSuccessfulReply(response))
+        throw new Error(workosError(response.body) ?? "sign_in_failed");
+      const session = parseSession(response.body);
       if (session === null) throw new Error("invalid_workos_session");
       await writeSession(session);
       return { email: session.email };

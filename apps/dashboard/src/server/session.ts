@@ -230,9 +230,8 @@ async function authenticatedSession(session: DashboardSession): Promise<Dashboar
         return yield* workos.authenticate({ kind: "refresh", refreshToken: session.refreshToken });
       }),
     );
-    const body = await refreshed.json().catch((): null => null);
-    if (!refreshed.ok) throw new Errors.UnauthorizedError({});
-    const nextSession = workosSession(body);
+    if (!Workos.isSuccessfulReply(refreshed)) throw new Errors.UnauthorizedError({});
+    const nextSession = workosSession(refreshed.body);
     if (nextSession === null) throw new Errors.UnauthorizedError({});
     const withOrganization =
       session.organizationId === undefined
