@@ -47,11 +47,15 @@ $ mt preview visibility <id> private                   # change later
 - Migration `0012_preview_stable_url.sql` adds `version_hash` (the first 12
   hex characters of the file's SHA-256; same bytes give the same hash) and
   `uploaded_at` (set when the file upload finishes).
+- Migration `0013_preview_document_visibility.sql` splits documents that have
+  versions from more than one uploader (and revokes their codes and grants),
+  gives every version the most restrictive visibility of its document, and
+  revokes codes and grants of documents that are not `code`.
 
 ## Stable URLs and versions
 
 - Identity: an upload is a new version of an existing document when the
-  organization, file name, `--group`, and repository host, organization, and
+  organization, uploader, file name, `--group`, and repository host, organization, and
   name are the same as an unexpired version. The server decides this; the CLI
   keeps no local state. Two files with the same name in different directories
   of one repository share one document.
@@ -82,9 +86,11 @@ via `limitsForOrganization` (extended, see Limits).
   per-file/per-preview/org-quota limits. Inserts the D1 row, returns
   `201 {id, documentId, version, versionHash, url, versionUrl, expiresAt,
   visibility, ...}`.
-- `PATCH /api/v1/previews/:id` — body `{visibility, accessCode?}` (same rules)
-  updates visibility, revokes the document's current codes and mints a new one.
-  Existing 24-hour grants remain valid.
+- `PATCH /api/v1/previews/:id` — body `{visibility, accessCode?}` (same rules).
+  Only the user who uploaded the preview can call it. It sets the visibility of
+  every version of the document and revokes the document's current codes. For
+  `code`, it mints a new code and existing 24-hour grants stay valid. For
+  `public` or `private`, it also deletes all grants.
 - `PUT /api/v1/previews/:id/files/<url-encoded-path>` — ownership check, path
   must exist in the manifest, `Content-Length` must match. Streams
   `request.body` straight into `env.PREVIEWS.put(key, body, {httpMetadata:
@@ -117,7 +123,8 @@ New `routes/(preview)/serve.ts`:
   Cache API.
 - Expired previews: object may already be gone (cron), but also check
   `expires_at` in D1 and return 404/410 past expiry.
-- Visibility gate (before any R2 read): `private` → styled 403 page. `code` →
+- Visibility gate (before any R2 read): `private` → styled 403 page, except
+  for the owner (see owner bypass). `code` →
   requires a server-side grant referenced by the opaque
   `preview_access_session` cookie. A valid form submission or `?code=<code>`
   grants its document for 24 hours, sets the cookie (`Path=/`, `HttpOnly`,
@@ -125,11 +132,11 @@ New `routes/(preview)/serve.ts`:
   consumed, so shared links keep working for every recipient until the code is
   rotated. The grant applies to every version sharing the document ID. Gated
   responses use `cache-control: private, no-store`.
-- Owner bypass: a gated top-level navigation (`sec-fetch-dest: document`) is
+- Owner bypass (`private` and `code`): a gated top-level navigation (`sec-fetch-dest: document`) is
   303-redirected once to `https://app.<domain>/preview-owner-access?return=<url>`
   and a 10-minute `preview_owner_probe` cookie (`Path=/<id>`) stops repeat
-  bounces. The dashboard verifies the signed-in session owns the preview in the
-  same organization and redirects back with `?owner_ticket=<payload>.<hmac>`, a
+  bounces. The dashboard verifies that the signed-in user uploaded the preview, in
+  the same organization, and redirects back with `?owner_ticket=<payload>.<hmac>`, a
   5-minute `AUTH_SECRET`-signed ticket that the preview host exchanges for a
   normal session grant. Invalid or missing tickets fall back to the code gate.
 
@@ -189,13 +196,17 @@ Every preview has a visibility, manageable from the CLI (`--visibility`/
 the dashboard assets page:
 
 - `public` — anyone with the URL (v1 behavior, default).
-- `private` — serving host returns 403; manage/delete still works via the
-  authenticated API.
+- `private` — serving host returns 403. Only the signed-in user who uploaded
+  the preview can open it, through the owner bypass.
 - `code` — public URL, but visitors must enter an access code once per
   browser (or open `?code=<code>`). A code stays valid until it is rotated by
   the next publish/visibility change or deleted; the resulting server-side
   document grant works across versions for 24 hours and can be revoked per
-  session. Signed-in members of the owning organization skip the gate.
+  session. The signed-in user who uploaded the preview skips the gate.
+
+Only the user who uploaded a preview can change its visibility, read or delete
+its codes, revoke its sessions, or delete it. A change to `public` or `private`
+revokes all codes and grants, so visitors who used a code lose access.
 
 ## Explicitly out of scope (v1)
 
