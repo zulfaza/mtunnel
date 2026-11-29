@@ -20,6 +20,7 @@
     "dist/**",
     "node_modules/**",
     ".wrangler/**",
+    ".cloudflare/**",
     "bin/**",
     "pnpm-lock.yaml",
     "*.tsbuildinfo",

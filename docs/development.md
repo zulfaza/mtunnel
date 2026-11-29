@@ -23,6 +23,9 @@ Run the API Worker with `pnpm dev:api`. The development configuration uses
 `DEV_AUTH_SECRET=development-token` (a login backdoor, distinct from the
 `AUTH_SECRET` that signs agent tokens), path routing, and the URL form
 `/t/<tunnel-id>/...`. Never reuse the development secret in a deployment.
+`cf dev` fills only the bindings that `apps/api/cloudflare.config.ts` declares as
+secrets from `.dev.vars`. To override another value locally, add it to
+`localSecrets` there. Remote D1 and R2 bindings need `pnpm --dir apps/api exec cf auth login`.
 
 ## Quality checks
 
@@ -59,11 +62,11 @@ wire-incompatible change requires a protocol version bump and an update to
 ## Dashboard development
 
 The dashboard is a TanStack Start Worker. Configure bindings in
-`apps/dashboard/wrangler.jsonc`; cross-script Durable Object bindings need
+`apps/dashboard/cloudflare.config.ts`; cross-script Durable Object bindings need
 `mtunnel-api` deployed in the same Cloudflare account. For local auth, set
 `WORKOS_API_KEY` and a random `SESSION_SECRET` (at least 32 bytes) in the
 dashboard `.dev.vars`, plus the API's `AUTH_SECRET` so preview owner tickets
-verify on the preview host. Run the API as the auxiliary Worker when testing D1,
+verify on the preview host. `cf dev` loads only these declared secrets from `.dev.vars`. Run the API as the auxiliary Worker when testing D1,
 R2, or Durable Object behavior; do not point dashboard code at API HTTP routes.
 
 Dashboard server-only code lives under `apps/dashboard/src/server` and calls

@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "build": "wrangler deploy --dry-run --outdir=dist",
-    "migrate:remote": "wrangler d1 migrations apply DOMAINS --remote",
-    "deploy": "vp run migrate:remote && wrangler deploy",
+    "dev": "cf dev",
+    "build": "cf build",
+    "migrate:remote": "cf d1 migrations apply d73b0447-a7ec-47c8-a804-30578f053b7c --dir migrations",
+    "deploy": "vp run migrate:remote && cf deploy --force",
     "lint": "oxlint",
     "typecheck": "tsrs -p tsconfig.json --noEmit",
     "test": "vp test run --config vitest.config.ts --passWithNoTests"
@@ -20,14 +20,15 @@
     "jose": "^6.2.3"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.18.2",
+    "@cloudflare/vite-plugin": "2.0.0-rc.6",
+    "@cloudflare/vitest-plugin": "^1.10.0",
     "@cloudflare/workers-types": "^5",
     "@tunnel/tsconfig": "workspace:*",
+    "cf": "1.0.0-rc.6",
     "oxlint": "catalog:",
     "tsrs": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "vitest": "catalog:",
-    "wrangler": "^4"
+    "vitest": "catalog:"
   }
 }

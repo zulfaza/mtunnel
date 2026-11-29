@@ -7,7 +7,7 @@
   `apps/api/.dev.vars`, not the shell environment alone.
 - Check `/health` independently.
 - A `401` means the root secret is missing or wrong; a network error usually means
-  the Worker URL, DNS, TLS, or local Wrangler process is unavailable.
+  the Worker URL, DNS, TLS, or local `cf dev` process is unavailable.
 
 ## Tunnel reports offline
 
@@ -40,7 +40,7 @@ Check that the local application listens on the hostname supplied by
 ## Large upload or download fails
 
 Compare the payload with `MAX_REQUEST_BYTES` and `MAX_RESPONSE_BYTES` in
-`wrangler.jsonc`. Frame chunking is automatic; changing the 256 KiB protocol
+`cloudflare.config.ts`. Frame chunking is automatic; changing the 256 KiB protocol
 frame limit independently is not supported. Also inspect upstream application and
 Cloudflare platform limits.
 
@@ -53,7 +53,7 @@ fix the mandatory bypass rule for the entire tunnel domain.
 
 ## Local tests fail to bind a port
 
-The Worker pool and E2E suite require localhost sockets. Stop stale Wrangler or
+The Worker pool and E2E suite require localhost sockets. Stop stale `cf dev` or
 agent processes, or override `MTUNNEL_E2E_EDGE_PORT` and
 `MTUNNEL_E2E_UPSTREAM_PORT`. Restricted sandboxes may need explicit loopback
 permission.

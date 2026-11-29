@@ -37,7 +37,7 @@ supporting an allowlist of origins instead of unconditional reflection.
 ### S2. Authenticated API endpoints are not rate-limited — Low/Medium
 
 Only `/api/v1/auth/*` (`AUTH_RATE_LIMITER`) and the proxy path
-(`PROXY_RATE_LIMITER`) are limited (`apps/api/wrangler.jsonc:32`). Authenticated
+(`PROXY_RATE_LIMITER`) are limited (`apps/api/cloudflare.config.ts`). Authenticated
 endpoints — token mint, domain add/verify/status, preview create/upload,
 organization create — have no limiter. `handleDomainAction` verify/status
 (`packages/core/src/domains.ts:326`, `:351`) triggers outbound Cloudflare API and

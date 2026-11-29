@@ -7,7 +7,7 @@ SaaS enabled on the `makarima.xyz` zone. Configure an active fallback origin.
 
 ## Configure
 
-Edit `apps/api/wrangler.jsonc`:
+Edit `apps/api/cloudflare.config.ts` (the production branch, used by `cf build` and `cf deploy`):
 
 1. Set `TUNNEL_DOMAIN=makarima.xyz`, `PREVIEW_DOMAIN=preview.makarima.xyz`, `CUSTOM_DOMAIN_CNAME=cname.makarima.xyz`, and replace `WORKOS_CLIENT_ID` with the production application Client ID. The Worker derives the token issuer as `https://api.workos.com/user_management/<WORKOS_CLIENT_ID>`.
 2. Review request, response, pending-request, timeout, and heartbeat limits.
@@ -21,11 +21,10 @@ Create a high-entropy root secret and upload it without putting it in source:
 ```sh
 cd apps/api
 openssl rand -base64 48
-pnpm exec wrangler secret put AUTH_SECRET
-pnpm exec wrangler secret put WORKOS_API_KEY
-pnpm exec wrangler secret put CLOUDFLARE_API_TOKEN
-pnpm exec wrangler secret put CLOUDFLARE_ZONE_ID
-pnpm exec wrangler secret put POSTHOG_API_KEY
+for name in AUTH_SECRET WORKOS_API_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ZONE_ID POSTHOG_API_KEY; do
+  read -rsp "$name: " value && echo
+  pnpm exec cf workers secrets update "$name" --worker mtunnel-api --type secret_text --text "$value"
+done
 ```
 
 The Cloudflare API token needs `SSL and Certificates Write` for the tunnel zone.
@@ -39,16 +38,17 @@ organization reporting. Analytics never includes tunneled URLs, headers, IP
 addresses, tokens, config paths, local upstream addresses, or request bodies.
 See [Product analytics](analytics.md) for the event schema and privacy boundaries.
 
-Create the D1 database and copy its ID into `wrangler.jsonc`:
+Create the D1 database and copy its ID into `cloudflare.config.ts` and the
+`migrate:remote` script in `apps/api/package.json`:
 
 ```sh
-pnpm exec wrangler d1 create mtunnel-domains
+pnpm exec cf d1 create --name mtunnel-domains
 ```
 
 Create the preview artifact bucket once, before deploy:
 
 ```sh
-pnpm exec wrangler r2 bucket create mtunnel-previews
+pnpm exec cf r2 buckets create mtunnel-previews
 ```
 
 The Worker cron runs hourly to remove expired previews. `preview.makarima.xyz` is
@@ -72,16 +72,15 @@ For the dashboard application, add these redirect URIs to the same WorkOS
 application: `https://app.makarima.xyz/callback`, plus the local development
 origins `http://localhost:*/callback` and `http://127.0.0.1:*/callback`.
 
-Configure `apps/dashboard/wrangler.jsonc` with the same D1 and R2 resources and
+Configure `apps/dashboard/cloudflare.config.ts` with the same D1 and R2 resources and
 cross-script `TUNNELS`/`REGISTRY` bindings. Add dashboard secrets:
 
 ```sh
 cd apps/dashboard
-pnpm exec wrangler secret put WORKOS_API_KEY
-pnpm exec wrangler secret put CLOUDFLARE_API_TOKEN
-pnpm exec wrangler secret put CLOUDFLARE_ZONE_ID
-pnpm exec wrangler secret put SESSION_SECRET
-pnpm exec wrangler secret put AUTH_SECRET
+for name in WORKOS_API_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ZONE_ID SESSION_SECRET AUTH_SECRET; do
+  read -rsp "$name: " value && echo
+  pnpm exec cf workers secrets update "$name" --worker mtunnel-dashboard --type secret_text --text "$value"
+done
 ```
 
 Deploy `mtunnel-api` first so the dashboard's Durable Object bindings resolve,
@@ -155,6 +154,6 @@ production access token. A `503 organization_unavailable` usually means
 
 ## Rollback and secret rotation
 
-Use Wrangler deployment history to roll back Worker code. Rotating `AUTH_SECRET`
+Use `cf workers deployments create` with an earlier version to roll back Worker code. Rotating `AUTH_SECRET`
 immediately invalidates stored agent credentials and all outstanding short-lived
 tokens; update the secret, rerun `mt login`, and reconnect agents.
