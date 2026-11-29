@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
-    "lint": "vp lint",
+    "lint": "oxlint",
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vp test run --passWithNoTests",
     "deploy": "vp run build && wrangler deploy"
@@ -20,6 +20,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.2.0",
     "@tunnel/tsconfig": "workspace:*",
     "@types/node": "^22.20.1",
+    "oxlint": "catalog:",
     "svelte": "^5.56.8",
     "svelte-check": "^4.3.4",
     "typescript": "^5",

@@ -6,10 +6,10 @@
     "dev": "vp run -r --parallel dev",
     "build": "vp run -r build",
     "test": "vp run -r build && vp run -r test",
-    "lint": "vp lint",
+    "lint": "oxlint",
     "typecheck": "vp run -r build && vp run -r typecheck",
-    "format": "vp fmt --check .",
-    "format:write": "vp fmt --write .",
+    "format": "oxfmt --check",
+    "format:write": "oxfmt",
     "dev:api": "vp run --filter @tunnel/api dev",
     "dev:landing": "vp run --filter @tunnel/landing dev",
     "dev:dashboard": "vp run --filter @tunnel/dashboard dev",
@@ -21,6 +21,8 @@
     "test:e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
     "typescript": "^5",
     "vite": "catalog:",
     "vite-plus": "catalog:"

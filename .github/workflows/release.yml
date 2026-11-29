@@ -20,8 +20,8 @@ jobs:
         with:
           go-version-file: apps/cli/go.mod
       - run: vp install --frozen-lockfile
-      - run: vp lint
-      - run: vp fmt --check .
+      - run: vp run lint
+      - run: vp run format
       - run: vp run typecheck
       - run: vp run build
       - run: vp run test

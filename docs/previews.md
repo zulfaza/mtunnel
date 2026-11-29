@@ -35,7 +35,7 @@ $ mt preview visibility <id> private                   # change later
 - Preview ID: 128-bit random, base32-lowercase (unguessable; public previews
   are public-by-URL, no per-request auth on the serving side).
 - Migration `0006_preview_visibility.sql` adds `visibility TEXT NOT NULL
-DEFAULT 'public'` (`public` | `private` | `code`) and `access_code_hash TEXT`
+  DEFAULT 'public'` (`public` | `private` | `code`) and `access_code_hash TEXT`
   (`v2:<salt-hex>:<hmac-hex>`, set only for `code`).
 - Migration `0008_preview_versions.sql` adds `version`; uploads with the same
   filename and repository metadata create a new immutable version and ID.
@@ -51,7 +51,7 @@ All authenticated with `authenticateUser` + `X-Organization-Id`, quota-checked
 via `limitsForOrganization` (extended, see Limits).
 
 - `POST /api/v1/previews` — body `{name, files: [{path, size, contentType,
-sha256}]}` plus optional `visibility` (`public` default | `private` | `code`)
+  sha256}]}` plus optional `visibility` (`public` default | `private` | `code`)
   and `accessCode` (required iff `visibility` is `code`, 12–128 chars). Access
   codes are peppered with `AUTH_SECRET` before storage and stay redeemable until
   they are rotated by the next publish/PATCH or deleted from the dashboard.
@@ -64,7 +64,7 @@ sha256}]}` plus optional `visibility` (`public` default | `private` | `code`)
 - `PUT /api/v1/previews/:id/files/<url-encoded-path>` — ownership check, path
   must exist in the manifest, `Content-Length` must match. Streams
   `request.body` straight into `env.PREVIEWS.put(key, body, {httpMetadata:
-{contentType}, sha256})` (R2 verifies the checksum). No buffering in Worker
+  {contentType}, sha256})` (R2 verifies the checksum). No buffering in Worker
   memory.
 - `GET /api/v1/previews` — list the organization's previews.
 - `DELETE /api/v1/previews/:id` — delete the R2 object, then the D1 row.
