@@ -7,7 +7,7 @@
     "dev": "cf dev",
     "build": "cf build",
     "migrate:remote": "cf d1 migrations apply d73b0447-a7ec-47c8-a804-30578f053b7c --dir migrations",
-    "deploy": "vp run migrate:remote && cf deploy",
+    "deploy": "vp run migrate:remote && cf deploy --force",
     "lint": "oxlint",
     "typecheck": "tsrs -p tsconfig.json --noEmit",
     "test": "vp test run --config vitest.config.ts --passWithNoTests"

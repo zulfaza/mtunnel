@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "typecheck": "tsrs --noEmit",
     "test": "vp test run --config vitest.config.ts --passWithNoTests",
-    "deploy": "cf deploy"
+    "deploy": "cf deploy --force"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
