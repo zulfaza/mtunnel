@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-export class UnauthorizedError extends Schema.TaggedErrorClass<UnauthorizedError>()(
+export class UnauthorizedError extends Schema.TaggedError<UnauthorizedError>()(
   "UnauthorizedError",
   {},
 ) {
@@ -8,15 +8,12 @@ export class UnauthorizedError extends Schema.TaggedErrorClass<UnauthorizedError
   readonly code = "unauthorized";
 }
 
-export class ForbiddenError extends Schema.TaggedErrorClass<ForbiddenError>()(
-  "ForbiddenError",
-  {},
-) {
+export class ForbiddenError extends Schema.TaggedError<ForbiddenError>()("ForbiddenError", {}) {
   readonly status = 403;
   readonly code = "forbidden";
 }
 
-export class OrganizationUnavailableError extends Schema.TaggedErrorClass<OrganizationUnavailableError>()(
+export class OrganizationUnavailableError extends Schema.TaggedError<OrganizationUnavailableError>()(
   "OrganizationUnavailableError",
   {},
 ) {
@@ -24,20 +21,17 @@ export class OrganizationUnavailableError extends Schema.TaggedErrorClass<Organi
   readonly code = "organization_unavailable";
 }
 
-export class BadRequestError extends Schema.TaggedErrorClass<BadRequestError>()(
-  "BadRequestError",
-  {},
-) {
+export class BadRequestError extends Schema.TaggedError<BadRequestError>()("BadRequestError", {}) {
   readonly status = 400;
   readonly code = "bad_request";
 }
 
-export class NotFoundError extends Schema.TaggedErrorClass<NotFoundError>()("NotFoundError", {}) {
+export class NotFoundError extends Schema.TaggedError<NotFoundError>()("NotFoundError", {}) {
   readonly status = 404;
   readonly code = "not_found";
 }
 
-export class RateLimitedError extends Schema.TaggedErrorClass<RateLimitedError>()(
+export class RateLimitedError extends Schema.TaggedError<RateLimitedError>()(
   "RateLimitedError",
   {},
 ) {
@@ -45,7 +39,7 @@ export class RateLimitedError extends Schema.TaggedErrorClass<RateLimitedError>(
   readonly code = "rate_limited";
 }
 
-export class TunnelNameTakenError extends Schema.TaggedErrorClass<TunnelNameTakenError>()(
+export class TunnelNameTakenError extends Schema.TaggedError<TunnelNameTakenError>()(
   "TunnelNameTakenError",
   {},
 ) {
@@ -53,7 +47,7 @@ export class TunnelNameTakenError extends Schema.TaggedErrorClass<TunnelNameTake
   readonly code = "tunnel_name_taken";
 }
 
-export class ActiveTunnelLimitError extends Schema.TaggedErrorClass<ActiveTunnelLimitError>()(
+export class ActiveTunnelLimitError extends Schema.TaggedError<ActiveTunnelLimitError>()(
   "ActiveTunnelLimitError",
   {},
 ) {
@@ -61,7 +55,7 @@ export class ActiveTunnelLimitError extends Schema.TaggedErrorClass<ActiveTunnel
   readonly code = "active_tunnel_limit_reached";
 }
 
-export class UpgradeRequiredError extends Schema.TaggedErrorClass<UpgradeRequiredError>()(
+export class UpgradeRequiredError extends Schema.TaggedError<UpgradeRequiredError>()(
   "UpgradeRequiredError",
   {},
 ) {
@@ -69,7 +63,7 @@ export class UpgradeRequiredError extends Schema.TaggedErrorClass<UpgradeRequire
   readonly code = "upgrade_required";
 }
 
-export class MisconfiguredError extends Schema.TaggedErrorClass<MisconfiguredError>()(
+export class MisconfiguredError extends Schema.TaggedError<MisconfiguredError>()(
   "MisconfiguredError",
   {},
 ) {
@@ -85,7 +79,7 @@ const domainConflictCodes: readonly [
 export const DomainConflictCode = Schema.Literals(domainConflictCodes);
 export type DomainConflictCode = Schema.Schema.Type<typeof DomainConflictCode>;
 
-export class DomainConflictError extends Schema.TaggedErrorClass<DomainConflictError>()(
+export class DomainConflictError extends Schema.TaggedError<DomainConflictError>()(
   "DomainConflictError",
   {
     code: DomainConflictCode,
@@ -104,7 +98,7 @@ const domainUpstreamCodes: readonly [
 export const DomainUpstreamCode = Schema.Literals(domainUpstreamCodes);
 export type DomainUpstreamCode = Schema.Schema.Type<typeof DomainUpstreamCode>;
 
-export class DomainUpstreamError extends Schema.TaggedErrorClass<DomainUpstreamError>()(
+export class DomainUpstreamError extends Schema.TaggedError<DomainUpstreamError>()(
   "DomainUpstreamError",
   {
     code: DomainUpstreamCode,
@@ -114,7 +108,7 @@ export class DomainUpstreamError extends Schema.TaggedErrorClass<DomainUpstreamE
   readonly status = 502;
 }
 
-export class DomainsNotConfiguredError extends Schema.TaggedErrorClass<DomainsNotConfiguredError>()(
+export class DomainsNotConfiguredError extends Schema.TaggedError<DomainsNotConfiguredError>()(
   "DomainsNotConfiguredError",
   {},
 ) {
@@ -122,7 +116,7 @@ export class DomainsNotConfiguredError extends Schema.TaggedErrorClass<DomainsNo
   readonly code = "custom_domains_not_configured";
 }
 
-export class PreviewLimitError extends Schema.TaggedErrorClass<PreviewLimitError>()(
+export class PreviewLimitError extends Schema.TaggedError<PreviewLimitError>()(
   "PreviewLimitError",
   {},
 ) {
@@ -130,7 +124,7 @@ export class PreviewLimitError extends Schema.TaggedErrorClass<PreviewLimitError
   readonly code = "preview_limit_exceeded";
 }
 
-export class InvalidManifestError extends Schema.TaggedErrorClass<InvalidManifestError>()(
+export class InvalidManifestError extends Schema.TaggedError<InvalidManifestError>()(
   "InvalidManifestError",
   {},
 ) {
@@ -138,7 +132,7 @@ export class InvalidManifestError extends Schema.TaggedErrorClass<InvalidManifes
   readonly code = "invalid_manifest";
 }
 
-export class OrganizationCreateError extends Schema.TaggedErrorClass<OrganizationCreateError>()(
+export class OrganizationCreateError extends Schema.TaggedError<OrganizationCreateError>()(
   "OrganizationCreateError",
   {},
 ) {
@@ -146,7 +140,7 @@ export class OrganizationCreateError extends Schema.TaggedErrorClass<Organizatio
   readonly code = "organization_create_failed";
 }
 
-export class OrganizationUpdateError extends Schema.TaggedErrorClass<OrganizationUpdateError>()(
+export class OrganizationUpdateError extends Schema.TaggedError<OrganizationUpdateError>()(
   "OrganizationUpdateError",
   {},
 ) {
@@ -154,7 +148,7 @@ export class OrganizationUpdateError extends Schema.TaggedErrorClass<Organizatio
   readonly code = "organization_update_failed";
 }
 
-export class OrganizationInviteError extends Schema.TaggedErrorClass<OrganizationInviteError>()(
+export class OrganizationInviteError extends Schema.TaggedError<OrganizationInviteError>()(
   "OrganizationInviteError",
   {},
 ) {
@@ -162,7 +156,7 @@ export class OrganizationInviteError extends Schema.TaggedErrorClass<Organizatio
   readonly code = "organization_invite_failed";
 }
 
-export class OrganizationLeaveError extends Schema.TaggedErrorClass<OrganizationLeaveError>()(
+export class OrganizationLeaveError extends Schema.TaggedError<OrganizationLeaveError>()(
   "OrganizationLeaveError",
   {},
 ) {
@@ -170,7 +164,7 @@ export class OrganizationLeaveError extends Schema.TaggedErrorClass<Organization
   readonly code = "organization_leave_failed";
 }
 
-export class OrganizationMemberRemoveError extends Schema.TaggedErrorClass<OrganizationMemberRemoveError>()(
+export class OrganizationMemberRemoveError extends Schema.TaggedError<OrganizationMemberRemoveError>()(
   "OrganizationMemberRemoveError",
   {},
 ) {
@@ -178,7 +172,7 @@ export class OrganizationMemberRemoveError extends Schema.TaggedErrorClass<Organ
   readonly code = "organization_member_remove_failed";
 }
 
-export class LastOrganizationError extends Schema.TaggedErrorClass<LastOrganizationError>()(
+export class LastOrganizationError extends Schema.TaggedError<LastOrganizationError>()(
   "LastOrganizationError",
   {},
 ) {
