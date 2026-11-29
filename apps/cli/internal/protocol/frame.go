@@ -1,7 +1,7 @@
 // Package protocol implements mtunnel wire protocol v1: a binary framing
 // codec with JSON metadata payloads. This package mirrors packages/protocol
-// (TypeScript) byte-for-byte; the two implementations are cross-checked against the
-// shared fixtures in packages/protocol/fixtures/frames.json.
+// (TypeScript) byte-for-byte; the two implementations are cross-checked
+// against the shared fixtures in packages/protocol/fixtures/frames.json.
 package protocol
 
 import (
