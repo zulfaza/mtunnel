@@ -211,6 +211,8 @@ export type OrganizationMemberRemoveRequest = Schema.Schema.Type<
   typeof OrganizationMemberRemoveRequest
 >;
 
+const RepositoryText = Schema.String.pipe(Schema.check(Schema.isMaxLength(255)));
+
 export const PreviewCreateRequest = Schema.Struct({
   name: Schema.String.pipe(
     Schema.check(Schema.isMinLength(1)),
@@ -222,9 +224,9 @@ export const PreviewCreateRequest = Schema.Struct({
   group: Schema.optionalKey(
     Schema.String.pipe(Schema.check(Schema.isMinLength(1)), Schema.check(Schema.isMaxLength(255))),
   ),
-  repoHost: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  repoOrg: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  repoName: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  repoHost: Schema.optionalKey(Schema.NullOr(RepositoryText)),
+  repoOrg: Schema.optionalKey(Schema.NullOr(RepositoryText)),
+  repoName: Schema.optionalKey(Schema.NullOr(RepositoryText)),
 });
 export type PreviewCreateRequest = Schema.Schema.Type<typeof PreviewCreateRequest>;
 
