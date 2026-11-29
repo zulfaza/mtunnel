@@ -140,7 +140,7 @@ pnpm test:cli
 pnpm test:e2e
 ```
 
-The E2E test starts Wrangler, a fixture HTTP server, and the compiled agent on
+The E2E test starts `cf dev --mode test`, a fixture HTTP server, and the compiled agent on
 localhost. Override its ports with `MTUNNEL_E2E_EDGE_PORT` and
 `MTUNNEL_E2E_UPSTREAM_PORT`.
 

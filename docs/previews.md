@@ -71,7 +71,7 @@ via `limitsForOrganization` (extended, see Limits).
 
 ## Serving (dedicated host)
 
-`wrangler.jsonc` already routes `*.makarima.xyz/*` to the Worker, so
+`cloudflare.config.ts` already routes `*.makarima.xyz/*` to the Worker, so
 `preview.makarima.xyz` needs no DNS or cert changes. New var
 `PREVIEW_DOMAIN=preview.makarima.xyz`.
 
@@ -111,7 +111,7 @@ New `routes/(preview)/serve.ts`:
 
 ## TTL cleanup (cron)
 
-Add `triggers: { crons: ["23 * * * *"] }` to wrangler.jsonc and a `scheduled`
+Add `triggers.scheduled({ schedule: "23 * * * *" })` to cloudflare.config.ts and a `scheduled`
 handler in the default export: select up to 100 rows with `expires_at < now`,
 delete each R2 prefix, then delete the rows. Hourly cadence keeps worst-case
 overstay to ~1 hour.

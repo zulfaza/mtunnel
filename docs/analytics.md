@@ -13,10 +13,11 @@ Create a PostHog project, copy its project API key, and add it as a Worker secre
 
 ```sh
 cd apps/api
-pnpm exec wrangler secret put POSTHOG_API_KEY
+read -rsp "POSTHOG_API_KEY: " value && echo
+pnpm exec cf workers secrets update POSTHOG_API_KEY --worker mtunnel-api --type secret_text --text "$value"
 ```
 
-`POSTHOG_HOST` defaults to the US ingestion host and is set in `wrangler.jsonc`. For an EU
+`POSTHOG_HOST` defaults to the US ingestion host and is set in `cloudflare.config.ts`. For an EU
 project, change it to `https://eu.i.posthog.com`. Deploy the Worker and release the updated CLI;
 both are required for OS and config-source data.
 

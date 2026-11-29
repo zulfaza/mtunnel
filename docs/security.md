@@ -58,7 +58,7 @@ them raises per-object memory and abuse exposure.
 ## Operational recommendations
 
 - Generate at least 32 random bytes for `AUTH_SECRET` and keep it in a password
-  manager and Wrangler secret storage.
+  manager and Worker secret storage.
 - Use HTTPS/WSS outside localhost.
 - Restrict who can deploy the Worker or read its secret configuration.
 - Configure the mandatory cache-bypass rule.
