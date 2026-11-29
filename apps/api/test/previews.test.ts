@@ -86,7 +86,8 @@ describe("previews", () => {
     expect(secondValue.id).not.toBe(firstValue.id);
     expect(firstValue.version).toBe(1);
     expect(secondValue.version).toBe(2);
-    expect(secondValue.url).toBe(`https://preview.worker.test/${secondValue.id}`);
+    expect(secondValue.url).toBe(firstValue.url);
+    expect(secondValue.url).toBe(`https://preview.worker.test/${firstValue.id}`);
     const upload = await SELF.fetch(
       `http://worker.test/api/v1/previews/${secondValue.id}/files/site.html`,
       {

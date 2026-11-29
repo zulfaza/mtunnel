@@ -21,8 +21,10 @@ function returnUrl(request: Request): URL | null {
     !/^\/[a-z2-7]{26}(?:\/.*)?$/u.test(url.pathname)
   )
     return null;
+  const version = url.searchParams.get("version");
   url.search = "";
   url.hash = "";
+  if (version !== null) url.searchParams.set("version", version);
   return url;
 }
 
@@ -55,9 +57,9 @@ export const Route = createFileRoute("/preview-owner-access")({
           throw cause;
         }
         const preview = await env.DOMAINS.prepare(
-          "SELECT 1 AS owned FROM previews WHERE id = ? AND organization_id = ? AND expires_at > ?",
+          "SELECT 1 AS owned FROM previews WHERE (id = ? OR document_id = ?) AND organization_id = ? AND expires_at > ? LIMIT 1",
         )
-          .bind(previewId, user.organizationId, Date.now())
+          .bind(previewId, previewId, user.organizationId, Date.now())
           .first<{ owned: number }>();
         if (preview?.owned !== 1 || env.AUTH_SECRET === undefined) return redirect(target);
         target.searchParams.set(

@@ -43,6 +43,7 @@ function requestedRange(value: string | null): R2Range | undefined {
 }
 
 interface PreviewAccessRow {
+  readonly id: string;
   readonly organization_id: string;
   readonly name: string;
   readonly expires_at: number;
@@ -117,6 +118,16 @@ function accessCookie(token: string): string {
   return `${PREVIEW_ACCESS_SESSION_COOKIE}=${token}; Path=/; Max-Age=${String(Math.floor(DOCUMENT_ACCESS_GRANT_TTL_MS / 1000))}; HttpOnly; Secure; SameSite=Lax`;
 }
 
+// Redirects drop one-time query parameters (code, owner_ticket, access) but keep the
+// pinned version, so unlocking a version link lands on that version.
+function previewLocation(url: URL, access?: "invalid"): string {
+  const location = new URL(url.pathname, url.origin);
+  const version = url.searchParams.get("version");
+  if (version !== null) location.searchParams.set("version", version);
+  if (access !== undefined) location.searchParams.set("access", access);
+  return location.toString();
+}
+
 function accessRedirect(location: string, cookie?: string): Response {
   const outputHeaders = new Headers({
     location,
@@ -170,9 +181,9 @@ async function handleCodeSubmission(
   if (!redeemed)
     return submittedCode === undefined
       ? previewCodePage(true)
-      : accessRedirect(`${url.origin}${url.pathname}?access=invalid`);
+      : accessRedirect(previewLocation(url, "invalid"));
   await grantDocumentAccess(env, documentId, session.hash, now);
-  return accessRedirect(`${url.origin}${url.pathname}`, accessCookie(session.token));
+  return accessRedirect(previewLocation(url), accessCookie(session.token));
 }
 
 function ownerProbeCookie(previewId: string): string {
@@ -187,7 +198,7 @@ async function handleOwnerTicket(
   documentId: string,
   url: URL,
 ): Promise<Response> {
-  const cleanUrl = `${url.origin}${url.pathname}`;
+  const cleanUrl = previewLocation(url);
   const ticket = url.searchParams.get("owner_ticket");
   if (ticket === null || env.AUTH_SECRET === undefined)
     return accessRedirect(cleanUrl, ownerProbeCookie(id));
@@ -235,25 +246,37 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
   const match = /^\/([a-z2-7]{26})(?:\/(.*))?$/u.exec(url.pathname);
   if (match?.[1] === undefined) return siteNotFound();
   const id = match[1];
+  const requestedVersion = url.searchParams.get("version");
+  if (requestedVersion !== null && !Previews.isPreviewVersionHash(requestedVersion))
+    return errorPage(
+      400,
+      "invalid_version",
+      "The version must be the 12 lowercase hex characters that mt preview prints.",
+    );
+  // The path id is a document id or, for links shared before stable URLs, a version row id.
+  // Both resolve to the document, and the query picks its latest or its requested version.
   const preview = await env.DOMAINS.prepare(
-    "SELECT organization_id, name, expires_at, visibility, document_id, manifest FROM previews WHERE id = ?",
+    `SELECT id, organization_id, name, expires_at, visibility, document_id, manifest FROM previews WHERE document_id = COALESCE((SELECT document_id FROM previews WHERE id = ?), ?) AND expires_at > ?${requestedVersion === null ? "" : " AND version_hash = ?"} ORDER BY version DESC LIMIT 1`,
   )
-    .bind(id)
+    .bind(id, id, Date.now(), ...(requestedVersion === null ? [] : [requestedVersion]))
     .first<PreviewAccessRow>();
-  if (preview === null || preview.expires_at <= Date.now()) return siteNotFound();
+  if (preview === null)
+    return requestedVersion === null
+      ? siteNotFound()
+      : errorPage(404, "version_not_found", "This preview version does not exist or has expired.");
   let cacheControl = "public, max-age=60";
   if (preview.visibility === "private")
     return errorPage(403, "preview_private", "This preview is private.");
   if (preview.visibility === "code") {
     cacheControl = "private, no-store";
-    const documentId = preview.document_id ?? id;
+    const documentId = preview.document_id ?? preview.id;
     if (request.method === "GET" && url.searchParams.has("owner_ticket"))
       return handleOwnerTicket(request, env, preview, id, documentId, url);
     const allowed = await hasDocumentAccess(request, env, documentId);
     if (allowed) {
       if (request.method === "POST") return siteNotFound();
       if (url.searchParams.has("code") || url.searchParams.has("access"))
-        return accessRedirect(`${url.origin}${url.pathname}`);
+        return accessRedirect(previewLocation(url));
     } else {
       if (request.method === "POST") return handleCodeSubmission(request, env, id, documentId, url);
       const submittedCode = request.method === "GET" ? url.searchParams.get("code") : null;
@@ -261,7 +284,7 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
         return handleCodeSubmission(request, env, id, documentId, url, submittedCode);
       if (shouldProbeOwner(request, url)) {
         const authorize = new URL(`https://app.${env.TUNNEL_DOMAIN}/preview-owner-access`);
-        authorize.searchParams.set("return", `${url.origin}${url.pathname}`);
+        authorize.searchParams.set("return", previewLocation(url));
         return accessRedirect(authorize.toString(), ownerProbeCookie(id));
       }
       return previewCodePage(url.searchParams.get("access") === "invalid");
@@ -290,11 +313,11 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
   if (!paths.includes(decoded)) return siteNotFound();
   const range = requestedRange(request.headers.get("range"));
   const getOptions = range === undefined ? undefined : { range };
-  const key = Previews.previewObjectKey(preview.organization_id, preview.name, id);
+  const key = Previews.previewObjectKey(preview.organization_id, preview.name, preview.id);
   const object =
     (await env.PREVIEWS.get(key, getOptions)) ??
     (await env.PREVIEWS.get(`${key}/${decoded}`, getOptions)) ??
-    (await env.PREVIEWS.get(`${id}/${decoded}`, getOptions));
+    (await env.PREVIEWS.get(`${preview.id}/${decoded}`, getOptions));
   if (object === null) return siteNotFound();
   const responseHeaders = headers(object.httpMetadata?.contentType, object.httpEtag, cacheControl);
   if (

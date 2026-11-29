@@ -30,6 +30,7 @@ interface PreviewRow {
   readonly document_id: string;
   readonly name: string;
   readonly version: number;
+  readonly version_hash: string | null;
   readonly total_bytes: number;
   readonly file_count: number;
   readonly created_at: number;
@@ -79,6 +80,7 @@ const PreviewRowSchema = Schema.Struct({
   document_id: Schema.String,
   name: Schema.String,
   version: Schema.Number,
+  version_hash: Schema.NullOr(Schema.String),
   total_bytes: Schema.Number,
   file_count: Schema.Number,
   created_at: Schema.Number,
@@ -176,13 +178,32 @@ export function previewId(): string {
   return output;
 }
 
+const versionHashPattern = /^[a-f0-9]{12}$/u;
+
+// A version hash is a prefix of the file's SHA-256, so the same bytes always get the same
+// hash. When a document holds the same bytes twice, either version serves identical content.
+function previewVersionHash(sha256: string): string {
+  return sha256.slice(0, 12);
+}
+
+export function isPreviewVersionHash(value: string): boolean {
+  return versionHashPattern.test(value);
+}
+
 function response(row: PreviewRow, domain: string): PreviewView {
+  const url = `https://${domain}/${row.document_id}`;
   return {
     id: row.id,
     documentId: row.document_id,
     name: row.name,
     version: row.version,
-    url: `https://${domain}/${row.id}`,
+    versionHash: row.version_hash,
+    url,
+    // Rows without a hash predate version hashes; their row id still pins that version.
+    versionUrl:
+      row.version_hash === null
+        ? `https://${domain}/${row.id}`
+        : `${url}?version=${row.version_hash}`,
     totalBytes: row.total_bytes,
     fileCount: row.file_count,
     createdAt: row.created_at,
@@ -390,6 +411,7 @@ export const previewsLayer = Layer.effect(
         document_id: latestVersion?.document_id ?? id,
         name: request.name,
         version: (latestVersion?.version ?? 0) + 1,
+        version_hash: previewVersionHash(file.sha256),
         manifest: JSON.stringify(request.files),
         total_bytes: totalBytes,
         file_count: request.files.length,
@@ -403,7 +425,7 @@ export const previewsLayer = Layer.effect(
       };
       const insert = database
         .prepare(
-          "INSERT INTO previews (id, document_id, organization_id, user_id, name, version, manifest, total_bytes, file_count, created_at, expires_at, visibility, access_code_hash, group_name, repo_host, repo_org, repo_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO previews (id, document_id, organization_id, user_id, name, version, version_hash, manifest, total_bytes, file_count, created_at, expires_at, visibility, access_code_hash, group_name, repo_host, repo_org, repo_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(
           row.id,
@@ -412,6 +434,7 @@ export const previewsLayer = Layer.effect(
           input.userId,
           row.name,
           row.version,
+          row.version_hash,
           row.manifest,
           row.total_bytes,
           row.file_count,
@@ -459,7 +482,7 @@ export const previewsLayer = Layer.effect(
       const value = yield* Effect.promise(() =>
         database
           .prepare(
-            "SELECT id, document_id, name, version, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE id = ? AND organization_id = ? AND expires_at > ?",
+            "SELECT id, document_id, name, version, version_hash, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE id = ? AND organization_id = ? AND expires_at > ?",
           )
           .bind(input.id, input.organizationId, now)
           .first(),
@@ -502,7 +525,7 @@ export const previewsLayer = Layer.effect(
       const result = yield* Effect.promise(() =>
         database
           .prepare(
-            "SELECT id, document_id, name, version, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE organization_id = ? AND expires_at > ? ORDER BY created_at DESC",
+            "SELECT id, document_id, name, version, version_hash, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE organization_id = ? AND expires_at > ? ORDER BY created_at DESC",
           )
           .bind(organizationId, Date.now())
           .all(),
@@ -516,7 +539,7 @@ export const previewsLayer = Layer.effect(
       const result = yield* Effect.promise(() =>
         database
           .prepare(
-            "SELECT id, document_id, name, version, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE organization_id = ? AND document_id = ? AND expires_at > ? ORDER BY version DESC",
+            "SELECT id, document_id, name, version, version_hash, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE organization_id = ? AND document_id = ? AND expires_at > ? ORDER BY version DESC",
           )
           .bind(input.organizationId, input.documentId, Date.now())
           .all(),
@@ -600,7 +623,7 @@ export const previewsLayer = Layer.effect(
       const value = yield* Effect.promise(() =>
         database
           .prepare(
-            "SELECT id, document_id, name, version, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE id = ? AND organization_id = ? AND user_id = ?",
+            "SELECT id, document_id, name, version, version_hash, manifest, total_bytes, file_count, created_at, expires_at, visibility, group_name, repo_host, repo_org, repo_name FROM previews WHERE id = ? AND organization_id = ? AND user_id = ?",
           )
           .bind(input.id, input.organizationId, input.userId)
           .first(),
