@@ -8,9 +8,9 @@
     { "path": "packages/protocol" },
     { "path": "packages/config" },
     { "path": "packages/core" },
+    { "path": "packages/assets-generator" },
     { "path": "apps/api" },
     { "path": "apps/landing" },
-    { "path": "apps/dashboard" },
-    { "path": "apps/assets-generator" }
+    { "path": "apps/dashboard" }
   ]
 }
