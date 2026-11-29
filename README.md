@@ -144,17 +144,6 @@ The E2E test starts `cf dev --mode test`, a fixture HTTP server, and the compile
 localhost. Override its ports with `MTUNNEL_E2E_EDGE_PORT` and
 `MTUNNEL_E2E_UPSTREAM_PORT`.
 
-## Documentation
-
-- [Architecture](docs/architecture.md)
-- [Development](docs/development.md)
-- [Deployment](docs/deployment.md)
-- [Security](docs/security.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Wire protocol](docs/protocol.md)
-- [Previews](docs/previews.md)
-- [Analytics](docs/analytics.md)
-
 ## Scope and limitations
 
 mtunnel supports streamed HTTP only. TCP, UDP, SSH, replay, inspection, multiple
