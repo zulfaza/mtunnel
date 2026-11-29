@@ -44,8 +44,9 @@ $ mt preview visibility <id> private                   # change later
 - Migration `0011_preview_access_code_reuse.sql` adds `revoked_at`; a code stays
   valid until it is revoked (rotated on publish/PATCH or deleted), and `used_at`
   only records the last redemption.
-- Migration `0012_preview_version_hash.sql` adds `version_hash`: the first 12
-  hex characters of the file's SHA-256. Same bytes give the same hash.
+- Migration `0012_preview_stable_url.sql` adds `version_hash` (the first 12
+  hex characters of the file's SHA-256; same bytes give the same hash) and
+  `uploaded_at` (set when the file upload finishes).
 
 ## Stable URLs and versions
 
@@ -54,12 +55,16 @@ $ mt preview visibility <id> private                   # change later
   name are the same as an unexpired version. The server decides this; the CLI
   keeps no local state. Two files with the same name in different directories
   of one repository share one document.
-- `https://<preview-domain>/<documentId>` serves the latest unexpired version.
+- `https://<preview-domain>/<documentId>` serves the latest unexpired version
+  whose upload finished, with `cache-control: no-cache`.
 - `https://<preview-domain>/<documentId>?version=<versionHash>` serves that
   version. A malformed hash returns `400 invalid_version`. An unknown or
   expired hash returns `404 version_not_found`.
 - A path with a version row id (links from before stable URLs) resolves to its
   document, so old links also show the latest version.
+- A publish without `visibility` keeps the document's visibility. A publish
+  with `visibility` sets it for every version, as `PATCH` does. The CLI sends
+  `visibility` only when `--visibility` is given.
 - Access redirects keep `?version=`. The API returns `url` (stable) and
   `versionUrl` (pinned) for each version.
 
