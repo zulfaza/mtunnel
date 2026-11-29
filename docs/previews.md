@@ -48,8 +48,9 @@ $ mt preview visibility <id> private                   # change later
   hex characters of the file's SHA-256; same bytes give the same hash) and
   `uploaded_at` (set when the file upload finishes).
 - Migration `0013_preview_document_visibility.sql` splits documents that have
-  versions from more than one uploader (and revokes their codes and grants),
-  gives every version the most restrictive visibility of its document, and
+  versions from more than one uploader (and revokes their codes and grants). One
+  uploader keeps the old document id, so its stable URL keeps working. It
+  also gives every version the most restrictive visibility of its document, and
   revokes codes and grants of documents that are not `code`.
 
 ## Stable URLs and versions
@@ -138,7 +139,8 @@ New `routes/(preview)/serve.ts`:
   bounces. The dashboard verifies that the signed-in user uploaded the preview, in
   the same organization, and redirects back with `?owner_ticket=<payload>.<hmac>`, a
   5-minute `AUTH_SECRET`-signed ticket that the preview host exchanges for a
-  normal session grant. Invalid or missing tickets fall back to the code gate.
+  normal session grant. Invalid or missing tickets fall back to the gate (the code page, or 403 for
+  `private`).
 
 ## TTL cleanup (cron)
 
