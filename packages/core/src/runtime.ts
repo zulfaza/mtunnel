@@ -1,4 +1,5 @@
 import { Layer, ManagedRuntime } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { accessLimitsLayer, AccessLimits } from "./access.js";
 import { analyticsLayer, Analytics } from "./analytics.js";
 import { authenticationLayer, Authentication } from "./auth.js";
@@ -32,7 +33,11 @@ export type CoreServices =
   | Analytics;
 
 export const makeCoreLayer = (bindings: CoreBindings, config: CoreConfigShape) => {
-  const foundation = Layer.mergeAll(makeBindingsLayer(bindings), Layer.succeed(CoreConfig, config));
+  const foundation = Layer.mergeAll(
+    makeBindingsLayer(bindings),
+    Layer.succeed(CoreConfig, config),
+    FetchHttpClient.layer,
+  );
   const access = accessLimitsLayer.pipe(Layer.provideMerge(foundation));
   const workos = workosLayer.pipe(Layer.provideMerge(foundation));
   const organizations = organizationsLayer.pipe(Layer.provideMerge(workos));

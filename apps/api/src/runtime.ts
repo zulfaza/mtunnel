@@ -97,7 +97,11 @@ export async function authenticateUser(request: Request, env: Env): Promise<User
   }
 }
 
-export async function workosForm(path: string, body: URLSearchParams, env: Env): Promise<Response> {
+export async function workosForm(
+  path: string,
+  body: URLSearchParams,
+  env: Env,
+): Promise<Workos.WorkosReply> {
   return runCore(
     env,
     Effect.gen(function* () {

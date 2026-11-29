@@ -36,7 +36,7 @@ describe("PostHog analytics", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(cancel).toHaveBeenCalledOnce();
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://eu.i.posthog.com/capture/");
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://eu.i.posthog.com/capture/");
     const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(request.method).toBe("POST");
     expect(JSON.parse(request.body as string)).toEqual({

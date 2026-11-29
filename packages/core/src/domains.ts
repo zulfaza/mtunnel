@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Schema } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { DomainsDatabase, TunnelRegistry } from "./bindings.js";
 import { CoreConfig } from "./config.js";
 import {
@@ -131,18 +132,13 @@ function cloudflareHostname(
   return { id, active: status === "active" && sslStatus === "active" };
 }
 
-async function hasVerificationRecord(record: DomainRecord): Promise<boolean> {
-  const target = new URL("https://cloudflare-dns.com/dns-query");
-  target.searchParams.set("name", verificationName(record.hostname));
-  target.searchParams.set("type", "TXT");
-  const response = await fetch(target, { headers: { accept: "application/dns-json" } });
-  if (!response.ok) return false;
-  const value: unknown = await response.json();
-  const answers = recordValue(value, "Answer");
-  if (!Array.isArray(answers)) return false;
-  return answers.some(
-    (answer) => recordValue(answer, "data") === verificationValue(record.verificationToken),
-  );
+function isSuccessStatus(status: number): boolean {
+  return status >= 200 && status < 300;
+}
+
+function customHostnamesUrl(zoneId: string, hostnameId?: string): string {
+  const base = `https://api.cloudflare.com/client/v4/zones/${zoneId}/custom_hostnames`;
+  return hostnameId === undefined ? base : `${base}/${hostnameId}`;
 }
 
 export class CustomDomains extends Context.Service<
@@ -176,6 +172,26 @@ export const customDomainsLayer = Layer.effect(
     const database = yield* DomainsDatabase;
     const registry = yield* TunnelRegistry;
     const config = yield* CoreConfig;
+    const httpClient = yield* HttpClient.HttpClient;
+    // Transport and JSON failures stay defects, as they were with `fetch`.
+    const execute = (request: HttpClientRequest.HttpClientRequest) =>
+      httpClient.execute(request).pipe(Effect.orDie);
+    const hasVerificationRecord = Effect.fn("domains.has_verification_record")(function* (
+      record: DomainRecord,
+    ) {
+      const response = yield* execute(
+        HttpClientRequest.get("https://cloudflare-dns.com/dns-query").pipe(
+          HttpClientRequest.setUrlParams({ name: verificationName(record.hostname), type: "TXT" }),
+          HttpClientRequest.setHeader("accept", "application/dns-json"),
+        ),
+      );
+      if (!isSuccessStatus(response.status)) return false;
+      const answers = recordValue(yield* response.json.pipe(Effect.orDie), "Answer");
+      if (!Array.isArray(answers)) return false;
+      return answers.some(
+        (answer) => recordValue(answer, "data") === verificationValue(record.verificationToken),
+      );
+    });
     const find = Effect.fn("domains.find")(function* (hostname: string) {
       const value = yield* Effect.promise(() =>
         database
@@ -323,14 +339,14 @@ export const customDomainsLayer = Layer.effect(
           config.cloudflareZoneId === undefined
         )
           return { domain: view(record, config.customDomainCname) };
-        const response = yield* Effect.promise(() =>
-          fetch(
-            `https://api.cloudflare.com/client/v4/zones/${config.cloudflareZoneId}/custom_hostnames/${record.cloudflareHostnameId}`,
-            { headers: { authorization: `Bearer ${config.cloudflareApiToken}` } },
-          ),
+        const response = yield* execute(
+          HttpClientRequest.get(
+            customHostnamesUrl(config.cloudflareZoneId, record.cloudflareHostnameId),
+          ).pipe(HttpClientRequest.bearerToken(config.cloudflareApiToken)),
         );
-        if (!response.ok) return { domain: view(record, config.customDomainCname) };
-        const provisioned = cloudflareHostname(yield* Effect.promise(() => response.json()));
+        if (!isSuccessStatus(response.status))
+          return { domain: view(record, config.customDomainCname) };
+        const provisioned = cloudflareHostname(yield* response.json.pipe(Effect.orDie));
         if (provisioned === null || !provisioned.active)
           return { domain: view(record, config.customDomainCname) };
         const saved = yield* saveProvisioning(record, provisioned.id, "active");
@@ -338,7 +354,7 @@ export const customDomainsLayer = Layer.effect(
       }
       if (record.status === "active" || record.status === "provisioning")
         return { domain: view(record, config.customDomainCname) };
-      if (!(yield* Effect.promise(() => hasVerificationRecord(record))))
+      if (!(yield* hasVerificationRecord(record)))
         return yield* Effect.fail(
           new DomainConflictError({
             code: "dns_verification_pending",
@@ -348,21 +364,17 @@ export const customDomainsLayer = Layer.effect(
         );
       if (config.cloudflareApiToken === undefined || config.cloudflareZoneId === undefined)
         return yield* Effect.fail(new DomainsNotConfiguredError({}));
-      const response = yield* Effect.promise(() =>
-        fetch(
-          `https://api.cloudflare.com/client/v4/zones/${config.cloudflareZoneId}/custom_hostnames`,
-          {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${config.cloudflareApiToken}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({ hostname, ssl: { method: "http", type: "dv" } }),
-          },
+      const response = yield* execute(
+        HttpClientRequest.post(customHostnamesUrl(config.cloudflareZoneId)).pipe(
+          HttpClientRequest.bearerToken(config.cloudflareApiToken),
+          HttpClientRequest.bodyText(
+            JSON.stringify({ hostname, ssl: { method: "http", type: "dv" } }),
+            "application/json",
+          ),
         ),
       );
-      const value = yield* Effect.promise(() => response.json().catch((): null => null));
-      if (!response.ok) {
+      const value = yield* response.json.pipe(Effect.orElseSucceed((): null => null));
+      if (!isSuccessStatus(response.status)) {
         const message = cloudflareFailure(value, response.status);
         yield* saveFailure(record, message);
         return yield* Effect.fail(
@@ -430,18 +442,17 @@ export const customDomainsLayer = Layer.effect(
       if (record.cloudflareHostnameId !== null) {
         if (config.cloudflareApiToken === undefined || config.cloudflareZoneId === undefined)
           return yield* Effect.fail(new DomainsNotConfiguredError({}));
-        const response = yield* Effect.promise(() =>
-          fetch(
-            `https://api.cloudflare.com/client/v4/zones/${config.cloudflareZoneId}/custom_hostnames/${record.cloudflareHostnameId}`,
-            { method: "DELETE", headers: { authorization: `Bearer ${config.cloudflareApiToken}` } },
-          ),
+        const response = yield* execute(
+          HttpClientRequest.delete(
+            customHostnamesUrl(config.cloudflareZoneId, record.cloudflareHostnameId),
+          ).pipe(HttpClientRequest.bearerToken(config.cloudflareApiToken)),
         );
-        if (!response.ok && response.status !== 404)
+        if (!isSuccessStatus(response.status) && response.status !== 404)
           return yield* Effect.fail(
             new DomainUpstreamError({
               code: "custom_domain_delete_failed",
               message: cloudflareFailure(
-                yield* Effect.promise(() => response.json().catch((): null => null)),
+                yield* response.json.pipe(Effect.orElseSucceed((): null => null)),
                 response.status,
               ),
             }),

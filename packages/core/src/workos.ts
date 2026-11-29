@@ -1,4 +1,5 @@
 import { Context, Data, Effect, Layer } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { CoreConfig } from "./config.js";
 
@@ -48,63 +49,93 @@ export async function verifyWorkosAccessToken(
   }
 }
 
+/** The status and JSON body of a WorkOS response. `body` is `null` when the body is not JSON. */
+export interface WorkosReply {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+export function isSuccessfulReply(reply: WorkosReply): boolean {
+  return reply.status >= 200 && reply.status < 300;
+}
+
+/** A WorkOS management API call. `body` is a JSON string. */
+export interface WorkosRequestInit {
+  readonly method?: "POST" | "PUT" | "DELETE";
+  readonly body?: string;
+}
+
 export class Workos extends Context.Service<
   Workos,
   {
     readonly verifyAccessToken: (token: string) => Effect.Effect<string | null>;
     readonly request: (
       path: string,
-      init?: RequestInit,
+      init?: WorkosRequestInit,
       allowNotFound?: boolean,
     ) => Effect.Effect<unknown, WorkosRequestError>;
-    readonly form: (path: string, params: URLSearchParams) => Effect.Effect<Response>;
-    readonly authenticate: (grant: WorkosGrant) => Effect.Effect<Response, WorkosRequestError>;
+    readonly form: (
+      path: string,
+      params: URLSearchParams,
+    ) => Effect.Effect<WorkosReply, WorkosRequestError>;
+    readonly authenticate: (grant: WorkosGrant) => Effect.Effect<WorkosReply, WorkosRequestError>;
     readonly revokeSession: (sessionId: string) => Effect.Effect<void, WorkosRequestError>;
   }
 >()("@tunnel/core/auth/Workos") {}
+
+const WORKOS_API = "https://api.workos.com";
 
 export const workosLayer = Layer.effect(
   Workos,
   Effect.gen(function* () {
     const config = yield* CoreConfig;
+    const httpClient = yield* HttpClient.HttpClient;
+    const send = (request: HttpClientRequest.HttpClientRequest) =>
+      httpClient.execute(request).pipe(
+        Effect.flatMap((response) =>
+          response.json.pipe(
+            Effect.orElseSucceed((): null => null),
+            Effect.map((body): WorkosReply => ({ status: response.status, body })),
+          ),
+        ),
+        Effect.mapError(
+          (cause) => new WorkosRequestError({ message: "WorkOS request failed", cause }),
+        ),
+      );
     const verifyAccessToken = Effect.fn("workos.verify_access_token")(function* (token: string) {
       return yield* Effect.promise(() => verifyWorkosAccessToken(token, config.workosClientId));
     });
     const request = Effect.fn("workos.request")(function* (
       path: string,
-      init?: RequestInit,
+      init?: WorkosRequestInit,
       allowNotFound = false,
     ) {
       if (config.workosApiKey === undefined)
         return yield* Effect.fail(
           new WorkosRequestError({ message: "WORKOS_API_KEY is not configured" }),
         );
-      const response = yield* Effect.tryPromise({
-        try: async () => {
-          const headers = new Headers(init?.headers);
-          headers.set("authorization", `Bearer ${config.workosApiKey}`);
-          if (init?.body !== undefined) headers.set("content-type", "application/json");
-          return fetch(`https://api.workos.com${path}`, { ...init, headers });
-        },
-        catch: (cause) => new WorkosRequestError({ message: "WorkOS request failed", cause }),
-      });
-      const value = yield* Effect.promise(() => response.json().catch((): null => null));
-      if (allowNotFound && response.status === 404) return null;
-      if (!response.ok)
+      const base = HttpClientRequest.make(init?.method ?? "GET")(`${WORKOS_API}${path}`).pipe(
+        HttpClientRequest.bearerToken(config.workosApiKey),
+      );
+      const reply = yield* send(
+        init?.body === undefined
+          ? base
+          : HttpClientRequest.bodyText(base, init.body, "application/json"),
+      );
+      if (allowNotFound && reply.status === 404) return null;
+      if (!isSuccessfulReply(reply))
         return yield* Effect.fail(
           new WorkosRequestError({
-            message: `WorkOS request failed with status ${response.status}`,
+            message: `WorkOS request failed with status ${reply.status}`,
           }),
         );
-      return value;
+      return reply.body;
     });
     const form = Effect.fn("workos.form")(function* (path: string, params: URLSearchParams) {
-      return yield* Effect.promise(() =>
-        fetch(`https://api.workos.com/user_management/${path}`, {
-          method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded" },
-          body: params,
-        }),
+      return yield* send(
+        HttpClientRequest.post(`${WORKOS_API}/user_management/${path}`).pipe(
+          HttpClientRequest.bodyUrlParams(params),
+        ),
       );
     });
     const authenticate = Effect.fn("workos.authenticate")(function* (grant: WorkosGrant) {
@@ -136,12 +167,10 @@ export const workosLayer = Layer.effect(
               ...(grant.ipAddress === undefined ? {} : { ip_address: grant.ipAddress }),
               ...(grant.userAgent === undefined ? {} : { user_agent: grant.userAgent }),
             };
-      return yield* Effect.promise(() =>
-        fetch("https://api.workos.com/user_management/authenticate", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        }),
+      return yield* send(
+        HttpClientRequest.post(`${WORKOS_API}/user_management/authenticate`).pipe(
+          HttpClientRequest.bodyText(JSON.stringify(payload), "application/json"),
+        ),
       );
     });
     const revokeSession = Effect.fn("workos.revoke_session")(function* (sessionId: string) {
@@ -149,22 +178,16 @@ export const workosLayer = Layer.effect(
         return yield* Effect.fail(
           new WorkosRequestError({ message: "WORKOS_API_KEY is not configured" }),
         );
-      const response = yield* Effect.tryPromise({
-        try: () =>
-          fetch("https://api.workos.com/user_management/sessions/revoke", {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${config.workosApiKey}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({ session_id: sessionId }),
-          }),
-        catch: (cause) => new WorkosRequestError({ message: "WorkOS request failed", cause }),
-      });
-      if (!response.ok)
+      const reply = yield* send(
+        HttpClientRequest.post(`${WORKOS_API}/user_management/sessions/revoke`).pipe(
+          HttpClientRequest.bearerToken(config.workosApiKey),
+          HttpClientRequest.bodyText(JSON.stringify({ session_id: sessionId }), "application/json"),
+        ),
+      );
+      if (!isSuccessfulReply(reply))
         return yield* Effect.fail(
           new WorkosRequestError({
-            message: `WorkOS request failed with status ${response.status}`,
+            message: `WorkOS request failed with status ${reply.status}`,
           }),
         );
     });
