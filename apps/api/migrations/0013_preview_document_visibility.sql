@@ -19,23 +19,43 @@ WHERE document_id IN (
   HAVING COUNT(DISTINCT user_id) > 1
 );
 
--- Compute the new ids first: an UPDATE that reads its own table sees rows it already changed.
-CREATE TABLE preview_document_split AS
-SELECT target.id AS preview_id, (
-  SELECT source.id
-  FROM previews AS source
-  WHERE source.document_id = target.document_id
-    AND source.user_id = target.user_id
-  ORDER BY source.created_at, source.id
-  LIMIT 1
-) AS document_id
-FROM previews AS target
-WHERE target.document_id IN (
+-- One uploader keeps the old id, so the stable URL /<document id> keeps working: the
+-- uploader of the row with that id, or else (when that row expired) the uploader of the
+-- newest uploaded version, which the stable URL serves now. Every other uploader gets
+-- the id of their earliest row. Compute the ids first: an UPDATE that reads its own table
+-- sees rows it already changed.
+CREATE TABLE preview_document_keeper AS
+SELECT shared.document_id, COALESCE(
+  (SELECT first_row.user_id FROM previews AS first_row WHERE first_row.id = shared.document_id),
+  (
+    SELECT newest.user_id
+    FROM previews AS newest
+    WHERE newest.document_id = shared.document_id
+    ORDER BY newest.uploaded_at IS NOT NULL DESC, newest.version DESC, newest.created_at DESC
+    LIMIT 1
+  )
+) AS user_id
+FROM (
   SELECT document_id FROM previews
   WHERE document_id IS NOT NULL
   GROUP BY document_id
   HAVING COUNT(DISTINCT user_id) > 1
-);
+) AS shared;
+
+CREATE TABLE preview_document_split AS
+SELECT target.id AS preview_id, CASE
+  WHEN target.user_id = keeper.user_id THEN target.document_id
+  ELSE (
+    SELECT source.id
+    FROM previews AS source
+    WHERE source.document_id = target.document_id
+      AND source.user_id = target.user_id
+    ORDER BY source.created_at, source.id
+    LIMIT 1
+  )
+END AS document_id
+FROM previews AS target
+JOIN preview_document_keeper AS keeper ON keeper.document_id = target.document_id;
 
 UPDATE previews
 SET document_id = (
@@ -44,6 +64,7 @@ SET document_id = (
 WHERE id IN (SELECT preview_id FROM preview_document_split);
 
 DROP TABLE preview_document_split;
+DROP TABLE preview_document_keeper;
 
 -- Visibility now belongs to the document. Older dashboard changes set it on one version only,
 -- so give every version the most restrictive visibility of its document.
