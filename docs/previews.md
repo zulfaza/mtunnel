@@ -44,6 +44,24 @@ $ mt preview visibility <id> private                   # change later
 - Migration `0011_preview_access_code_reuse.sql` adds `revoked_at`; a code stays
   valid until it is revoked (rotated on publish/PATCH or deleted), and `used_at`
   only records the last redemption.
+- Migration `0012_preview_version_hash.sql` adds `version_hash`: the first 12
+  hex characters of the file's SHA-256. Same bytes give the same hash.
+
+## Stable URLs and versions
+
+- Identity: an upload is a new version of an existing document when the
+  organization, file name, `--group`, and repository host, organization, and
+  name are the same as an unexpired version. The server decides this; the CLI
+  keeps no local state. Two files with the same name in different directories
+  of one repository share one document.
+- `https://<preview-domain>/<documentId>` serves the latest unexpired version.
+- `https://<preview-domain>/<documentId>?version=<versionHash>` serves that
+  version. A malformed hash returns `400 invalid_version`. An unknown or
+  expired hash returns `404 version_not_found`.
+- A path with a version row id (links from before stable URLs) resolves to its
+  document, so old links also show the latest version.
+- Access redirects keep `?version=`. The API returns `url` (stable) and
+  `versionUrl` (pinned) for each version.
 
 ## API (new `apps/api/src/routes/(api)/previews.ts`, follows domains.ts)
 
@@ -57,7 +75,8 @@ via `limitsForOrganization` (extended, see Limits).
   they are rotated by the next publish/PATCH or deleted from the dashboard.
   Validates paths (reject absolute, `..`, backslashes, empty),
   per-file/per-preview/org-quota limits. Inserts the D1 row, returns
-  `201 {id, documentId, url, expiresAt, visibility, ...}`.
+  `201 {id, documentId, version, versionHash, url, versionUrl, expiresAt,
+  visibility, ...}`.
 - `PATCH /api/v1/previews/:id` — body `{visibility, accessCode?}` (same rules)
   updates visibility, revokes the document's current codes and mints a new one.
   Existing 24-hour grants remain valid.
@@ -141,7 +160,8 @@ Vars: `PREVIEW_DOMAIN`, `MAX_PREVIEW_FILE_BYTES`, `PREVIEW_TTL_SECONDS`
   retry on 5xx/network errors (idempotent: same key, same bytes). Stream with
   `os.Open` as the request body; set `Content-Length`.
 - Progress to stderr (agent-first: one log line via the existing
-  slog setup), final URL to stdout so `mt preview demo.mp4 | pbcopy` works.
+  slog setup), stable URL to stdout so `mt preview demo.mp4 | pbcopy` works.
+  The version number and `versionUrl` go to the stderr log.
 - `list` prints a tabwriter table like `domain list`; `delete` mirrors
   `domain delete`.
 - `--group <name>` adds a custom dashboard group within the repository. Repeated
