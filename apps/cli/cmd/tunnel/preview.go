@@ -269,9 +269,6 @@ func previewRequest(o *rootOptions, method, path string, body func() (io.ReadClo
 }
 
 func createPreview(o *rootOptions, name string, files []previewFile, metadata previewRepoMetadata, visibility, accessCode, customGroup string) (previewResult, error) {
-	if visibility == "public" {
-		visibility, accessCode = "", ""
-	}
 	body, err := json.Marshal(struct {
 		Name  string        `json:"name"`
 		Files []previewFile `json:"files"`
@@ -391,7 +388,12 @@ func newPreviewCmd(o *rootOptions) *cobra.Command {
 			if !inputInfo.IsDir() {
 				metadataRoot = filepath.Dir(args[0])
 			}
-			result, err := createPreview(o, name, files, collectPreviewRepoMetadata(metadataRoot), visibility, accessCode, customGroup)
+			// Without --visibility the server keeps the visibility of the file's earlier versions.
+			requestedVisibility := ""
+			if cmd.Flags().Changed("visibility") {
+				requestedVisibility = visibility
+			}
+			result, err := createPreview(o, name, files, collectPreviewRepoMetadata(metadataRoot), requestedVisibility, accessCode, customGroup)
 			if err != nil {
 				return fmt.Errorf("create preview: %w", err)
 			}
@@ -411,7 +413,7 @@ func newPreviewCmd(o *rootOptions) *cobra.Command {
 			return err
 		},
 	}
-	preview.Flags().StringVar(&visibility, "visibility", "public", "preview visibility: public, private, or code")
+	preview.Flags().StringVar(&visibility, "visibility", "public", "preview visibility: public, private, or code; when not set, a new version keeps the file's current visibility")
 	preview.Flags().StringVar(&accessCode, "code", "", "access code for code visibility")
 	preview.Flags().StringVar(&customGroup, "group", "", "custom preview group")
 	var updateAccessCode string
