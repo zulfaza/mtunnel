@@ -130,44 +130,10 @@ describe("refresh token exchange", () => {
     });
   });
 
-  it("refreshes a login from before Connect through AuthKit", async () => {
+  it("reports a rejected refresh token as invalid_grant", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(Response.json({ error: "invalid_grant" }, { status: 400 }))
-      .mockResolvedValueOnce(
-        Response.json({
-          access_token: "authkit-access",
-          refresh_token: "authkit-refresh",
-          user: { email: "person@acme.test" },
-        }),
-      );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const response = await proxyWorkosAuth(
-      refreshRequest("authkit-refresh-token"),
-      environment(),
-      "refresh",
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
-      access_token: "authkit-access",
-      refresh_token: "authkit-refresh",
-    });
-    const sent = sentRequest(fetchMock, 1);
-    expect(sent.target).toBe("https://api.workos.com/user_management/authenticate");
-    expect(JSON.parse(sent.body)).toEqual({
-      client_id: "client_test",
-      client_secret: "sk_test",
-      grant_type: "refresh_token",
-      refresh_token: "authkit-refresh-token",
-    });
-  });
-
-  it("reports a token that Connect and AuthKit both reject as invalid_grant", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockImplementation(async () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+      .mockResolvedValue(Response.json({ error: "invalid_grant" }, { status: 400 }));
     vi.stubGlobal("fetch", fetchMock);
 
     const response = await proxyWorkosAuth(
@@ -178,7 +144,7 @@ describe("refresh token exchange", () => {
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: "invalid_grant" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("rejects a WorkOS response without both tokens", async () => {
@@ -212,22 +178,6 @@ describe("refresh token exchange", () => {
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toEqual({ error: "upstream_error" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not log a user out when the AuthKit fallback has no WORKOS_API_KEY", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(Response.json({ error: "invalid_grant" }, { status: 400 })),
-    );
-
-    const response = await proxyWorkosAuth(
-      refreshRequest("authkit-refresh-token"),
-      environment({ WORKOS_API_KEY: undefined }),
-      "refresh",
-    );
-
-    expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({ error: "server_misconfigured" });
   });
 
   it("rejects a request without a refresh token", async () => {

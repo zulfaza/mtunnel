@@ -97,28 +97,13 @@ function rotatedSession(value: unknown): { access_token: string; refresh_token: 
   return { access_token: accessToken, refresh_token: refreshToken };
 }
 
-function rejectedGrant(reply: Workos.WorkosReply): boolean {
-  return reply.status === 400 || reply.status === 401;
-}
-
-// Both WorkOS grants rotate the refresh token on use, so the CLI depends on getting the new pair
-// back verbatim and on telling a revoked login (401) apart from a server-side problem it should
-// retry (5xx).
+// Connect rotates the refresh token on use, so the CLI depends on getting the new pair back
+// verbatim and on telling a revoked login (401) apart from a server-side problem it should
+// retry (5xx). A CLI login from before Connect holds an AuthKit refresh token, which Connect
+// rejects, so that user runs `mt login` once.
 async function refreshSession(env: Env, refreshToken: string): Promise<Response> {
-  let refreshed = await connect(env, { kind: "refresh", refreshToken });
-  // A CLI login from before Connect holds an AuthKit refresh token, which Connect rejects. It
-  // keeps working until its AuthKit session ends; then `mt login` signs in through Connect.
-  if (rejectedGrant(refreshed)) {
-    if (env.WORKOS_API_KEY === undefined) return jsonError(500, "server_misconfigured");
-    refreshed = await runCore(
-      env,
-      Effect.gen(function* () {
-        const workos = yield* Workos.Workos;
-        return yield* workos.authenticate({ kind: "refresh", refreshToken });
-      }),
-    );
-  }
-  if (rejectedGrant(refreshed)) return jsonError(401, "invalid_grant");
+  const refreshed = await connect(env, { kind: "refresh", refreshToken });
+  if (refreshed.status === 400 || refreshed.status === 401) return jsonError(401, "invalid_grant");
   const rotated = Workos.isSuccessfulReply(refreshed) ? rotatedSession(refreshed.body) : null;
   if (rotated === null) return jsonError(502, "upstream_error");
   return jsonResponse(rotated);
