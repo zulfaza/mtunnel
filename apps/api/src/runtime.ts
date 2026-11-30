@@ -32,6 +32,7 @@ function runtimeFor(env: Env): CoreRuntime {
       previewDomain: env.PREVIEW_DOMAIN,
       customDomainCname: env.CUSTOM_DOMAIN_CNAME,
       workosClientId: env.WORKOS_CLIENT_ID,
+      ...workosConnectConfig(env),
       ...(env.WORKOS_API_KEY === undefined ? {} : { workosApiKey: env.WORKOS_API_KEY }),
       ...(env.CLOUDFLARE_API_TOKEN === undefined
         ? {}
@@ -55,6 +56,16 @@ function runtimeFor(env: Env): CoreRuntime {
   );
   cachedEnvironment = env;
   return cachedRuntime;
+}
+
+function workosConnectConfig(
+  env: Pick<Env, "WORKOS_AUTHKIT_DOMAIN" | "WORKOS_CONNECT_CLIENT_ID">,
+): { readonly workosConnect?: Config.WorkosConnectConfig } {
+  const workosConnect = Config.parseWorkosConnectConfig(
+    env.WORKOS_AUTHKIT_DOMAIN,
+    env.WORKOS_CONNECT_CLIENT_ID,
+  );
+  return workosConnect === undefined ? {} : { workosConnect };
 }
 
 export async function runCore<A, E>(

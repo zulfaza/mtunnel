@@ -14,6 +14,8 @@ export interface Env {
   readonly AUTH_MODE?: string;
   readonly DEV_AUTH_SECRET?: string;
   readonly WORKOS_CLIENT_ID: string;
+  readonly WORKOS_AUTHKIT_DOMAIN?: string;
+  readonly WORKOS_CONNECT_CLIENT_ID?: string;
   readonly WORKOS_API_KEY?: string;
   readonly CLOUDFLARE_API_TOKEN?: string;
   readonly CLOUDFLARE_ZONE_ID?: string;

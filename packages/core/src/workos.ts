@@ -1,12 +1,14 @@
 import { Context, Data, Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
-import { CoreConfig } from "./config.js";
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { CoreConfig, type CoreConfigShape } from "./config.js";
 
 export class WorkosRequestError extends Data.TaggedError("WorkosRequestError")<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}
+
+const WORKOS_API = "https://api.workos.com";
 
 export type WorkosGrant =
   | { readonly kind: "device" }
@@ -20,30 +22,54 @@ export type WorkosGrant =
       readonly userAgent?: string;
     };
 
-const jwksByClientId = new Map<string, JWTVerifyGetKey>();
+const jwksByUrl = new Map<string, JWTVerifyGetKey>();
 
-function jwksForClient(clientId: string): JWTVerifyGetKey {
-  const existing = jwksByClientId.get(clientId);
+function remoteJwks(url: string): JWTVerifyGetKey {
+  const existing = jwksByUrl.get(url);
   if (existing !== undefined) return existing;
-  const jwks = createRemoteJWKSet(
-    new URL(`https://api.workos.com/sso/jwks/${encodeURIComponent(clientId)}`),
-  );
-  jwksByClientId.set(clientId, jwks);
+  const jwks = createRemoteJWKSet(new URL(url));
+  jwksByUrl.set(url, jwks);
   return jwks;
 }
 
+export type WorkosTokenSettings = Pick<CoreConfigShape, "workosClientId" | "workosConnect">;
+
+/**
+ * Returns the user ID of a valid access token, or `null`. It accepts AuthKit tokens (dashboard
+ * sessions and CLI logins from before Connect) and tokens of the Connect application that the CLI
+ * signs in with. Connect tokens carry the AuthKit client ID in `aud` and the Connect client ID in
+ * `client_id`. `jwks` replaces the remote key set in tests.
+ */
 export async function verifyWorkosAccessToken(
   token: string,
-  clientId: string,
-  jwks: JWTVerifyGetKey = jwksForClient(clientId),
+  settings: WorkosTokenSettings,
+  jwks?: JWTVerifyGetKey,
 ): Promise<string | null> {
   try {
-    const result = await jwtVerify(token, jwks, {
-      issuer: `https://api.workos.com/user_management/${clientId}`,
-    });
-    if (result.payload.client_id !== clientId || typeof result.payload.sub !== "string")
-      return null;
-    return result.payload.sub;
+    const connect = settings.workosConnect;
+    if (connect !== undefined && decodeJwt(token).iss === connect.issuer) {
+      const { payload } = await jwtVerify(
+        token,
+        jwks ?? remoteJwks(`${connect.issuer}/oauth2/jwks`),
+        { issuer: connect.issuer, audience: settings.workosClientId },
+      );
+      // An agent token acts for a user but is not the user, so it must not get the CLI's access.
+      if (
+        payload.client_id !== connect.clientId ||
+        payload.sub_profile === "ai_agent" ||
+        typeof payload.sub !== "string"
+      )
+        return null;
+      return payload.sub;
+    }
+    const clientId = settings.workosClientId;
+    const { payload } = await jwtVerify(
+      token,
+      jwks ?? remoteJwks(`${WORKOS_API}/sso/jwks/${encodeURIComponent(clientId)}`),
+      { issuer: `${WORKOS_API}/user_management/${clientId}` },
+    );
+    if (payload.client_id !== clientId || typeof payload.sub !== "string") return null;
+    return payload.sub;
   } catch {
     return null;
   }
@@ -83,8 +109,6 @@ export class Workos extends Context.Service<
   }
 >()("@tunnel/core/auth/Workos") {}
 
-const WORKOS_API = "https://api.workos.com";
-
 export const workosLayer = Layer.effect(
   Workos,
   Effect.gen(function* () {
@@ -103,7 +127,7 @@ export const workosLayer = Layer.effect(
         ),
       );
     const verifyAccessToken = Effect.fn("workos.verify_access_token")(function* (token: string) {
-      return yield* Effect.promise(() => verifyWorkosAccessToken(token, config.workosClientId));
+      return yield* Effect.promise(() => verifyWorkosAccessToken(token, config));
     });
     const request = Effect.fn("workos.request")(function* (
       path: string,

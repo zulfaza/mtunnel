@@ -23,19 +23,12 @@ export function authErrorResponse(auth: { readonly status: 401 | 403 | 429 | 503
   return jsonError(auth.status, error);
 }
 
-export async function verifyWorkosAccessTokenForEnv(
-  token: string,
-  env: Pick<Env, "WORKOS_CLIENT_ID">,
-): Promise<string | null> {
-  return Workos.verifyWorkosAccessToken(token, env.WORKOS_CLIENT_ID);
-}
-
 export function verifyWorkosAccessToken(
   token: string,
-  env: Pick<Env, "WORKOS_CLIENT_ID">,
+  settings: Workos.WorkosTokenSettings,
   jwks?: JWTVerifyGetKey,
 ): Promise<string | null> {
-  return Workos.verifyWorkosAccessToken(token, env.WORKOS_CLIENT_ID, jwks);
+  return Workos.verifyWorkosAccessToken(token, settings, jwks);
 }
 
 export async function authenticateUser(request: Request, env: Env): Promise<UserAuth> {
