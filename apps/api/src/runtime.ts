@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { AgentTokens, Auth, Config, Errors, Runtime, Workos } from "@tunnel/core";
+import { AgentTokens, Auth, Config, Errors, Runtime } from "@tunnel/core";
 import type { Env } from "./env.js";
 
 type CoreRuntime = ReturnType<typeof Runtime.makeCoreRuntime>;
@@ -106,20 +106,6 @@ export async function authenticateUser(request: Request, env: Env): Promise<User
     if (error instanceof Errors.ForbiddenError) return { ok: false, status: 403 };
     return { ok: false, status: 503 };
   }
-}
-
-export async function workosForm(
-  path: string,
-  body: URLSearchParams,
-  env: Env,
-): Promise<Workos.WorkosReply> {
-  return runCore(
-    env,
-    Effect.gen(function* () {
-      const workos = yield* Workos.Workos;
-      return yield* workos.form(path, body);
-    }),
-  );
 }
 
 export const mintAgentToken = AgentTokens.mint;

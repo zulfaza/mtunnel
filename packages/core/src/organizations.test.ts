@@ -59,7 +59,7 @@ function layer(
         calls.push({ path, method, body });
         return respond(path, method, body);
       }),
-    form: () => Effect.succeed(new Response()),
+    connect: () => Effect.succeed(new Response()),
     authenticate: () => Effect.succeed(new Response()),
     revokeSession: () => Effect.succeed(undefined),
   });

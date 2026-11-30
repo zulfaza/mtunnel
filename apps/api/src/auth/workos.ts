@@ -1,11 +1,8 @@
 import { Errors, Workos } from "@tunnel/core";
 import type { JWTVerifyGetKey } from "jose";
-import {
-  authenticateUser as authenticateCoreUser,
-  workosForm as workosCoreForm,
-} from "../runtime.js";
+import { authenticateUser as authenticateCoreUser } from "../runtime.js";
 import type { Env } from "../env.js";
-import { jsonError, jsonResponse } from "../utils/json.js";
+import { jsonError } from "../utils/json.js";
 
 export type UserAuth =
   | { readonly ok: true; readonly userId: string; readonly organizationId: string }
@@ -33,11 +30,6 @@ export function verifyWorkosAccessToken(
 
 export async function authenticateUser(request: Request, env: Env): Promise<UserAuth> {
   return authenticateCoreUser(request, env);
-}
-
-export async function workosForm(path: string, body: URLSearchParams, env: Env): Promise<Response> {
-  const reply = await workosCoreForm(path, body, env);
-  return jsonResponse(reply.body, reply.status);
 }
 
 export function coreAuthenticationError(error: unknown): Response | null {

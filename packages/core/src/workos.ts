@@ -10,9 +10,8 @@ export class WorkosRequestError extends Data.TaggedError("WorkosRequestError")<{
 
 const WORKOS_API = "https://api.workos.com";
 
+/** An AuthKit grant. The dashboard signs in with these; CLI logins from before Connect refresh with them. */
 export type WorkosGrant =
-  | { readonly kind: "device" }
-  | { readonly kind: "device-token"; readonly deviceCode: string }
   | { readonly kind: "refresh"; readonly refreshToken: string }
   | {
       readonly kind: "authorization-code";
@@ -21,6 +20,15 @@ export type WorkosGrant =
       readonly ipAddress?: string;
       readonly userAgent?: string;
     };
+
+/**
+ * A grant of the public Connect application that the CLI signs in with. Its refresh tokens have
+ * no maximum lifetime, unlike AuthKit sessions, so a CLI login does not expire after some days.
+ */
+export type WorkosConnectGrant =
+  | { readonly kind: "device" }
+  | { readonly kind: "device-token"; readonly deviceCode: string }
+  | { readonly kind: "refresh"; readonly refreshToken: string };
 
 const jwksByUrl = new Map<string, JWTVerifyGetKey>();
 
@@ -100,10 +108,7 @@ export class Workos extends Context.Service<
       init?: WorkosRequestInit,
       allowNotFound?: boolean,
     ) => Effect.Effect<unknown, WorkosRequestError>;
-    readonly form: (
-      path: string,
-      params: URLSearchParams,
-    ) => Effect.Effect<WorkosReply, WorkosRequestError>;
+    readonly connect: (grant: WorkosConnectGrant) => Effect.Effect<WorkosReply, WorkosRequestError>;
     readonly authenticate: (grant: WorkosGrant) => Effect.Effect<WorkosReply, WorkosRequestError>;
     readonly revokeSession: (sessionId: string) => Effect.Effect<void, WorkosRequestError>;
   }
@@ -155,21 +160,29 @@ export const workosLayer = Layer.effect(
         );
       return reply.body;
     });
-    const form = Effect.fn("workos.form")(function* (path: string, params: URLSearchParams) {
+    const connect = Effect.fn("workos.connect")(function* (grant: WorkosConnectGrant) {
+      const settings = config.workosConnect;
+      if (settings === undefined)
+        return yield* Effect.fail(
+          new WorkosRequestError({ message: "WorkOS Connect is not configured" }),
+        );
+      const body = new URLSearchParams({ client_id: settings.clientId });
+      if (grant.kind === "device") body.set("scope", "openid offline_access");
+      else if (grant.kind === "device-token") {
+        body.set("grant_type", "urn:ietf:params:oauth:grant-type:device_code");
+        body.set("device_code", grant.deviceCode);
+      } else {
+        body.set("grant_type", "refresh_token");
+        body.set("refresh_token", grant.refreshToken);
+      }
+      const path = grant.kind === "device" ? "device_authorization" : "token";
       return yield* send(
-        HttpClientRequest.post(`${WORKOS_API}/user_management/${path}`).pipe(
-          HttpClientRequest.bodyUrlParams(params),
+        HttpClientRequest.post(`${settings.issuer}/oauth2/${path}`).pipe(
+          HttpClientRequest.bodyUrlParams(body),
         ),
       );
     });
     const authenticate = Effect.fn("workos.authenticate")(function* (grant: WorkosGrant) {
-      const body = new URLSearchParams({ client_id: config.workosClientId });
-      if (grant.kind === "device") return yield* form("authorize/device", body);
-      if (grant.kind === "device-token") {
-        body.set("device_code", grant.deviceCode);
-        body.set("grant_type", "urn:ietf:params:oauth:grant-type:device_code");
-        return yield* form("authenticate", body);
-      }
       if (config.workosApiKey === undefined)
         return yield* Effect.fail(
           new WorkosRequestError({ message: "WORKOS_API_KEY is not configured" }),
@@ -215,6 +228,6 @@ export const workosLayer = Layer.effect(
           }),
         );
     });
-    return Workos.of({ verifyAccessToken, request, form, authenticate, revokeSession });
+    return Workos.of({ verifyAccessToken, request, connect, authenticate, revokeSession });
   }),
 );
