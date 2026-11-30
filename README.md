@@ -23,8 +23,9 @@ mt login
 mt http 3000 --name demo-tunnel
 ```
 
-Login uses WorkOS AuthKit device authorization (including Google). Update with
-`mt update`. Add a custom hostname with:
+Login uses the WorkOS Connect device code grant (including Google). The login
+has no fixed maximum length. It stays valid until WorkOS revokes it. Update
+with `mt update`. Add a custom hostname with:
 
 ```sh
 mt domain add dev-dash.upsell.is --name demo-tunnel

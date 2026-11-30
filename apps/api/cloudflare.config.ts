@@ -70,6 +70,8 @@ export default defineConfig(({ mode }) => {
     PREVIEW_DOMAIN: bindings.text("preview.makarima.xyz"),
     CUSTOM_DOMAIN_CNAME: bindings.text("cname.makarima.xyz"),
     WORKOS_CLIENT_ID: bindings.text("client_01K65Z0KMSGX9H9XQDN5TECBYD"),
+    WORKOS_AUTHKIT_DOMAIN: bindings.text("https://dazzling-jungle-25.authkit.app"),
+    WORKOS_CONNECT_CLIENT_ID: bindings.text("client_01M8N9MNA2WVPT9ZWDH9QSF0H9"),
     DEV_ROUTING: bindings.text("false"),
     REQUEST_TIMEOUT_MS: bindings.text("30000"),
     MAX_PENDING_REQUESTS: bindings.text("100"),

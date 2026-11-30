@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { AgentTokens, Auth, Config, Errors, Runtime, Workos } from "@tunnel/core";
+import { AgentTokens, Auth, Config, Errors, Runtime } from "@tunnel/core";
 import type { Env } from "./env.js";
 
 type CoreRuntime = ReturnType<typeof Runtime.makeCoreRuntime>;
@@ -32,6 +32,7 @@ function runtimeFor(env: Env): CoreRuntime {
       previewDomain: env.PREVIEW_DOMAIN,
       customDomainCname: env.CUSTOM_DOMAIN_CNAME,
       workosClientId: env.WORKOS_CLIENT_ID,
+      ...workosConnectConfig(env),
       ...(env.WORKOS_API_KEY === undefined ? {} : { workosApiKey: env.WORKOS_API_KEY }),
       ...(env.CLOUDFLARE_API_TOKEN === undefined
         ? {}
@@ -55,6 +56,16 @@ function runtimeFor(env: Env): CoreRuntime {
   );
   cachedEnvironment = env;
   return cachedRuntime;
+}
+
+function workosConnectConfig(
+  env: Pick<Env, "WORKOS_AUTHKIT_DOMAIN" | "WORKOS_CONNECT_CLIENT_ID">,
+): { readonly workosConnect?: Config.WorkosConnectConfig } {
+  const workosConnect = Config.parseWorkosConnectConfig(
+    env.WORKOS_AUTHKIT_DOMAIN,
+    env.WORKOS_CONNECT_CLIENT_ID,
+  );
+  return workosConnect === undefined ? {} : { workosConnect };
 }
 
 export async function runCore<A, E>(
@@ -95,20 +106,6 @@ export async function authenticateUser(request: Request, env: Env): Promise<User
     if (error instanceof Errors.ForbiddenError) return { ok: false, status: 403 };
     return { ok: false, status: 503 };
   }
-}
-
-export async function workosForm(
-  path: string,
-  body: URLSearchParams,
-  env: Env,
-): Promise<Workos.WorkosReply> {
-  return runCore(
-    env,
-    Effect.gen(function* () {
-      const workos = yield* Workos.Workos;
-      return yield* workos.form(path, body);
-    }),
-  );
 }
 
 export const mintAgentToken = AgentTokens.mint;

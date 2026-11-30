@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { Workos } from "@tunnel/core";
 import { mintAgentToken } from "../../auth/index.js";
-import { authenticateUser, authErrorResponse, workosForm } from "../../auth/workos.js";
+import { authenticateUser, authErrorResponse } from "../../auth/workos.js";
 import type { Env } from "../../env.js";
 import { runCore } from "../../runtime.js";
 import { jsonError, jsonResponse } from "../../utils/json.js";
@@ -56,20 +56,34 @@ export async function proxyWorkosAuth(
   }
   if (typeof input !== "object" || input === null || Array.isArray(input))
     return jsonError(400, "bad_request");
-  const body = new URLSearchParams({ client_id: env.WORKOS_CLIENT_ID });
-  if (kind === "device") return workosForm("authorize/device", body, env);
-  if (kind === "token" && "deviceCode" in input && typeof input.deviceCode === "string") {
-    body.set("device_code", input.deviceCode);
-    body.set("grant_type", "urn:ietf:params:oauth:grant-type:device_code");
-  } else if (
+  if (env.WORKOS_AUTHKIT_DOMAIN === undefined || env.WORKOS_CONNECT_CLIENT_ID === undefined)
+    return jsonError(500, "server_misconfigured");
+  // The Connect device grant uses the RFC 8628 field names and error codes, which the CLI reads
+  // as they are.
+  let grant: Workos.WorkosConnectGrant;
+  if (kind === "device") grant = { kind: "device" };
+  else if (kind === "token" && "deviceCode" in input && typeof input.deviceCode === "string")
+    grant = { kind: "device-token", deviceCode: input.deviceCode };
+  else if (
     kind === "refresh" &&
     "refreshToken" in input &&
     typeof input.refreshToken === "string" &&
     input.refreshToken !== ""
-  ) {
-    return refreshWorkosSession(env, input.refreshToken);
-  } else return jsonError(400, "bad_request");
-  return workosForm("authenticate", body, env);
+  )
+    return refreshSession(env, input.refreshToken);
+  else return jsonError(400, "bad_request");
+  const reply = await connect(env, grant);
+  return jsonResponse(reply.body, reply.status);
+}
+
+function connect(env: Env, grant: Workos.WorkosConnectGrant): Promise<Workos.WorkosReply> {
+  return runCore(
+    env,
+    Effect.gen(function* () {
+      const workos = yield* Workos.Workos;
+      return yield* workos.connect(grant);
+    }),
+  );
 }
 
 function rotatedSession(value: unknown): { access_token: string; refresh_token: string } | null {
@@ -83,19 +97,28 @@ function rotatedSession(value: unknown): { access_token: string; refresh_token: 
   return { access_token: accessToken, refresh_token: refreshToken };
 }
 
-// WorkOS rotates the refresh token on every use, so the CLI depends on getting
-// the new pair back verbatim and on telling a revoked session (401) apart from a
-// server-side problem it should retry (5xx).
-async function refreshWorkosSession(env: Env, refreshToken: string): Promise<Response> {
-  if (env.WORKOS_API_KEY === undefined) return jsonError(500, "server_misconfigured");
-  const refreshed = await runCore(
-    env,
-    Effect.gen(function* () {
-      const workos = yield* Workos.Workos;
-      return yield* workos.authenticate({ kind: "refresh", refreshToken });
-    }),
-  );
-  if (refreshed.status === 400 || refreshed.status === 401) return jsonError(401, "invalid_grant");
+function rejectedGrant(reply: Workos.WorkosReply): boolean {
+  return reply.status === 400 || reply.status === 401;
+}
+
+// Both WorkOS grants rotate the refresh token on use, so the CLI depends on getting the new pair
+// back verbatim and on telling a revoked login (401) apart from a server-side problem it should
+// retry (5xx).
+async function refreshSession(env: Env, refreshToken: string): Promise<Response> {
+  let refreshed = await connect(env, { kind: "refresh", refreshToken });
+  // A CLI login from before Connect holds an AuthKit refresh token, which Connect rejects. It
+  // keeps working until its AuthKit session ends; then `mt login` signs in through Connect.
+  if (rejectedGrant(refreshed)) {
+    if (env.WORKOS_API_KEY === undefined) return jsonError(500, "server_misconfigured");
+    refreshed = await runCore(
+      env,
+      Effect.gen(function* () {
+        const workos = yield* Workos.Workos;
+        return yield* workos.authenticate({ kind: "refresh", refreshToken });
+      }),
+    );
+  }
+  if (rejectedGrant(refreshed)) return jsonError(401, "invalid_grant");
   const rotated = Workos.isSuccessfulReply(refreshed) ? rotatedSession(refreshed.body) : null;
   if (rotated === null) return jsonError(502, "upstream_error");
   return jsonResponse(rotated);
