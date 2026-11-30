@@ -10,7 +10,7 @@ export class WorkosRequestError extends Data.TaggedError("WorkosRequestError")<{
 
 const WORKOS_API = "https://api.workos.com";
 
-/** An AuthKit grant. The dashboard signs in with these; CLI logins from before Connect refresh with them. */
+/** An AuthKit grant. The dashboard signs in and refreshes its session with these. */
 export type WorkosGrant =
   | { readonly kind: "refresh"; readonly refreshToken: string }
   | {
