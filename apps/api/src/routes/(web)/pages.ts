@@ -72,6 +72,18 @@ export function previewCodePage(invalid: boolean): Response {
   );
 }
 
+// The owner probe runs once per 10 minutes, so an owner who signs in to the dashboard
+// after a failed probe needs this link to retry it.
+export function privatePreviewPage(ownerAccessUrl: string): Response {
+  return page(
+    { title: "403 — mTunnel", path: "/" },
+    bar() +
+      `<section class="grow reveal"><h2>Error</h2><h1 class="error-status">403</h1><p>This preview is private.</p><p>Are you the owner? Sign in to the dashboard, then open the preview as owner.</p><a class="btn" href="${ownerAccessUrl}">Open as owner</a><small class="error-code">preview_private</small></section>` +
+      footer(),
+    403,
+  );
+}
+
 export function errorPage(status: number, code: string, detail: string): Response {
   return page(
     { title: `${status} — mTunnel`, path: "/" },

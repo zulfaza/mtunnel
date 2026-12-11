@@ -10,7 +10,7 @@ import {
   verifyAccessCode,
   verifyPreviewOwnerTicket,
 } from "../../preview-access.js";
-import { errorPage, previewCodePage } from "../(web)/pages.js";
+import { errorPage, previewCodePage, privatePreviewPage } from "../(web)/pages.js";
 import { siteNotFound } from "../(web)/site.js";
 
 const OWNER_PROBE_COOKIE = "preview_owner_probe";
@@ -288,13 +288,11 @@ export async function servePreview(request: Request, env: Env, url: URL): Promis
           : null;
       if (submittedCode !== null)
         return handleCodeSubmission(request, env, id, documentId, url, submittedCode);
-      if (shouldProbeOwner(request, url)) {
-        const authorize = new URL(`https://app.${env.TUNNEL_DOMAIN}/preview-owner-access`);
-        authorize.searchParams.set("return", previewLocation(url));
-        return accessRedirect(authorize.toString(), ownerProbeCookie(id));
-      }
-      if (preview.visibility === "private")
-        return errorPage(403, "preview_private", "This preview is private.");
+      const ownerAccess = new URL(`https://app.${env.TUNNEL_DOMAIN}/preview-owner-access`);
+      ownerAccess.searchParams.set("return", previewLocation(url));
+      if (shouldProbeOwner(request, url))
+        return accessRedirect(ownerAccess.toString(), ownerProbeCookie(id));
+      if (preview.visibility === "private") return privatePreviewPage(ownerAccess.toString());
       return previewCodePage(url.searchParams.get("access") === "invalid");
     }
   } else if (request.method === "POST") return siteNotFound();
