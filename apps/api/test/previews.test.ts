@@ -496,6 +496,9 @@ describe("previews", () => {
       headers: { cookie: visitorCookie },
     });
     expect(visitor.status).toBe(403);
+    expect(await visitor.text()).toContain(
+      `href="https://app.worker.test/preview-owner-access?return=http%3A%2F%2Fpreview.worker.test%2F${preview.id}%2Findex.html"`,
+    );
     const code = await SELF.fetch(
       `http://preview.worker.test/${preview.id}/index.html?code=private-later`,
       { redirect: "manual" },
